@@ -90,6 +90,10 @@ legend,label{font-weight:600;padding:0;margin-bottom:6px;display:block}
 .txt.corto{width:auto;margin-top:8px}
 .ok{background:var(--sol);color:var(--tinta);font-weight:600;font-size:18px;min-height:54px;flex:1}
 .ok:disabled{opacity:.6}
+.subir{display:inline-grid;place-items:center;min-height:54px;padding:0 18px;border-radius:8px;background:var(--field);cursor:pointer;font-weight:600}
+.arch{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:4px 0}
+.arch a,.arch button{min-height:44px;display:inline-grid;place-items:center;padding:0 12px;background:none;color:inherit;font-weight:600;text-decoration:underline;border-radius:8px;cursor:pointer}
+.arch span{min-width:0;overflow-wrap:anywhere}.arch small{display:block;color:var(--mute,inherit);opacity:.7}
 .fila{display:flex;gap:8px;flex-wrap:wrap}.fila button:not(.ok){min-height:54px}
 .mal{color:var(--m);font-weight:600;margin:0}
 .aviso{background:var(--field);border-radius:8px;padding:12px 14px;margin:0}
@@ -152,6 +156,10 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <div class="fila"><button class="ok" id="ok">Guardar gasto</button><button type="button" id="cancelar" hidden>Cancelar</button><button type="button" id="borrar" hidden>Borrar</button></div>
 </form>
 <section id="ing"><h2 id="ingT">Ingresos</h2><div id="ings"></div></section></div>
+<section id="res"><h2 id="resT">Resúmenes de tarjeta</h2><p class="vacio" id="resAyuda">Subí el PDF o la foto del resumen de este mes.</p>
+<div id="resL"></div>
+<div class="fila"><label class="subir" for="resF">Adjuntar resumen</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
+<p class="mal" id="resMal" role="alert" hidden></p></section>
 <section id="graficas"><h2>Gráficas</h2>
 <div><h4>Gasto por rubro, uno contra otro</h4><div class="ley cab"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div id="resumen"></div></div>
 <div><h4>Últimos seis meses</h4><div class="ley"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div class="cols" id="cols"></div><p class="lee" id="leeMes"></p>
@@ -288,6 +296,7 @@ function oirIngresos(){
 }
 function escuchar(){
   if(!db){pintar();return}
+  cargarRes();
   oirIngresos();
   const v=ventana();clearTimeout(reloj);
   for(const[m,o]of oidos)if(!v.includes(m)){o.baja();oidos.delete(m)}
@@ -372,6 +381,47 @@ function mkdb(){
     add:d=>ref(c,crypto.randomUUID()).set(d)});
   return{collection:c=>q(c),doc:p=>{const[c,id]=p.split('/');return ref(c,id)}};
 }
+const RMAX=10*1024*1024,RTIPOS=['application/pdf','image/jpeg','image/png','image/webp'];
+const resMal=t=>{$('resMal').textContent=t;$('resMal').hidden=!t};
+const limpio=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]+/g,'_').slice(-80);
+let resMes='';
+async function cargarRes(){
+  if(!sb||!db)return;
+  const m=mes;resMes=m;$('resT').textContent='Resúmenes de tarjeta · '+nomMes(m,true);
+  const{data,error}=await sb.storage.from('resumenes').list(m,{limit:100,sortBy:{column:'created_at',order:'desc'}});
+  if(m!==mes)return;
+  if(error){$('resL').innerHTML='';resMal('No se pudieron cargar los resúmenes.');return}
+  resMal('');
+  const l=(data||[]).filter(x=>x.name&&!x.name.startsWith('.'));
+  $('resAyuda').hidden=l.length>0;
+  $('resL').innerHTML=l.map(x=>{const n=x.name.replace(/^\d+-/,'');return `<div class="arch"><span>${esc(n)}<small>${x.metadata?.size?Math.max(1,Math.round(x.metadata.size/1024))+' KB':''}</small></span><span><button type="button" data-ver="${esc(x.name)}">Abrir</button><button type="button" data-del="${esc(x.name)}">Borrar</button></span></div>`}).join('');
+}
+$('resF').onchange=async e=>{
+  const fs=[...e.target.files];e.target.value='';resMal('');
+  if(!sb||!db)return;
+  const m=mes;let fallo=[];
+  for(const f of fs){
+    if(!RTIPOS.includes(f.type)){fallo.push(f.name+': solo PDF o foto (JPG, PNG)');continue}
+    if(f.size>RMAX){fallo.push(f.name+': pesa más de 10 MB');continue}
+    const{error}=await sb.storage.from('resumenes').upload(m+'/'+Date.now()+'-'+limpio(f.name),f,{contentType:f.type});
+    if(error)fallo.push(f.name+': no se pudo subir');
+  }
+  await cargarRes();
+  if(fallo.length)resMal(fallo.join(' · '));
+};
+$('resL').onclick=async e=>{
+  const b=e.target.closest('button');if(!b||!sb)return;
+  const nombre=b.dataset.ver||b.dataset.del,ruta=resMes+'/'+nombre;
+  if(b.dataset.ver){
+    const w=window.open('','_blank');
+    const{data,error}=await sb.storage.from('resumenes').createSignedUrl(ruta,300);
+    if(error||!data?.signedUrl){w?.close();resMal('No se pudo abrir el archivo.');return}
+    if(w)w.location=data.signedUrl;else location.href=data.signedUrl;
+  }else if(confirm('¿Borrar este resumen? No se puede deshacer.')){
+    const{error}=await sb.storage.from('resumenes').remove([ruta]);
+    if(error)resMal('No se pudo borrar.');cargarRes();
+  }
+};
 const malL=t=>{$('malL').textContent=t;$('malL').hidden=!t};
 async function entrar(user){
   if(user&&yo?.id===user.id&&db)return;

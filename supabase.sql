@@ -45,3 +45,12 @@ alter publication supabase_realtime add table public.docs;
 insert into public.miembros (email, persona) values
   ('MAIL_DE_EMMANUEL@ejemplo.com', 'emmanuel'),
   ('MAIL_DE_MACARENA@ejemplo.com', 'macarena');
+
+-- Resúmenes de tarjeta: archivos privados (PDF o foto, hasta 10 MB), solo para los miembros.
+insert into storage.buckets (id,name,public,file_size_limit,allowed_mime_types)
+values ('resumenes','resumenes',false,10485760,array['application/pdf','image/jpeg','image/png','image/webp'])
+on conflict (id) do update set public=false,file_size_limit=10485760,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists resumenes_miembros on storage.objects;
+create policy resumenes_miembros on storage.objects for all to authenticated
+using (bucket_id='resumenes' and public.es_miembro())
+with check (bucket_id='resumenes' and public.es_miembro());
