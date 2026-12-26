@@ -154,6 +154,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <fieldset id="frub"><legend>Rubro</legend><div class="chips" id="cats"></div><input class="txt corto" id="nueva" maxlength="30" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo" hidden></fieldset>
 <fieldset><legend>Cuándo</legend><div class="chips" id="dias"></div><input class="txt corto" id="fecha" type="date" aria-label="Fecha del gasto" hidden></fieldset>
 <div><label for="nota">Nota (opcional)</label><input class="txt" id="nota" maxlength="120" autocomplete="off" placeholder="Por ejemplo: compra del mes"></div>
+<fieldset id="ftk"><legend>Foto del ticket o factura (opcional)</legend><div class="fila"><label class="subir" for="tkForm">Sacar o elegir foto</label><input id="tkForm" type="file" accept="image/*" hidden><button type="button" id="tkQuitar" hidden>Quitar foto</button></div><p class="vacio" id="tkNom"></p></fieldset>
 <p class="mal" id="mal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="ok">Guardar gasto</button><button type="button" id="cancelar" hidden>Cancelar</button><button type="button" id="borrar" hidden>Borrar</button></div>
 </form>
@@ -197,6 +198,7 @@ const enCampo=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2});
 const recordar=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const guardado=recordar('gastos-quien');
 let db=null,mes=hoy().slice(0,7),gastos=[],ingresos=[],listoIng=false,bajaIng=null,tipo='gasto',propias=[],listo=false,reloj=0,relojT=0;
+let tkPend=null;
 let quien=P[guardado]?guardado:'',cat='',cuando='hoy',edit=null,fCat='',fQuien='',ocupado=false,abierto='';
 
 const boton=(v,t,on,c)=>`<button type="button" data-v="${esc(v)}" aria-pressed="${on}"${c?` style="--c:${c}"`:''}>${esc(t)}</button>`;
@@ -208,7 +210,7 @@ function pintarForm(){
   $('nueva').hidden=cat!=='+';$('fecha').hidden=cuando!=='otra';
   const ei=tipo==='ingreso';
   $('tipo').hidden=!!edit;$('tipo').innerHTML=[['gasto','Gasto'],['ingreso','Ingreso']].map(([v,t])=>boton(v,t,tipo===v)).join('');
-  $('lq').textContent=ei?'Quién cobró':'Quién pagó';$('frub').hidden=ei;
+  $('lq').textContent=ei?'Quién cobró':'Quién pagó';$('frub').hidden=ei;$('ftk').hidden=ei;$('tkNom').textContent=tkPend?'Foto lista: '+tkPend.name:edit?.ticket?'Este gasto ya tiene una foto. Si elegís otra, la reemplaza.':'';$('tkQuitar').hidden=!tkPend;
   $('nota').placeholder=ei?'Por ejemplo: sueldo de diciembre':'Por ejemplo: compra del mes';
   $('titulo').textContent=(edit?'Corregir ':'Cargar un ')+(ei?'ingreso':'gasto');
   $('ok').textContent=ocupado?'Guardando…':edit?'Guardar cambios':ei?'Guardar ingreso':'Guardar gasto';$('ok').disabled=ocupado;
@@ -315,7 +317,7 @@ function escuchar(){
   juntar();
 }
 const irA=m=>{mes=m;fCat='';escuchar()};
-function limpiar(){edit=null;cat='';cuando='hoy';for(const i of['monto','nueva','fecha','nota'])$(i).value='';mal('');pintarForm()}
+function limpiar(){edit=null;tkPend=null;cat='';cuando='hoy';for(const i of['monto','nueva','fecha','nota'])$(i).value='';mal('');pintarForm()}
 $('prev').onclick=()=>irA(mover(mes,-1));$('next').onclick=()=>irA(mover(mes,1));
 const alTocar=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v??b.dataset.id,b)});
 const foco=(id,v)=>[...$(id).children].find(b=>b.dataset.v===v)?.focus();
@@ -356,7 +358,13 @@ $('form').onsubmit=async e=>{
   mal('');ocupado=true;pintarForm();
   const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(edit?.ticket?{ticket:edit.ticket}:{})};
   try{
-    await(edit?db.doc(col+'/'+edit.id):db.collection(col).doc()).set(d);
+    const rf=edit?db.doc(col+'/'+edit.id):db.collection(col).doc();let viejo='';
+    if(tipo==='gasto'&&tkPend){
+      try{d.ticket=await subirTicket(rf.id,tkPend);viejo=edit?.ticket||''}
+      catch(x){ocupado=false;pintarForm();mal(x.message==='foto grande'?'La foto pesa más de 10 MB. Sacala de nuevo con menos calidad.':'No se pudo subir la foto. El gasto no se guardó: probá de nuevo.');return}
+    }
+    await rf.set(d);
+    if(viejo)sb.storage.from('resumenes').remove([viejo]);
     if(esNueva&&tipo==='gasto')db.collection('rubros').add({nombre:c}).catch(()=>{});
     if(!edit)recordar('gastos-quien',quien);
     ocupado=false;toast((edit?'Corregido: ':'Guardado: ')+(tipo==='ingreso'?'ingreso de '+pesos(monto)+'.':pesos(monto)+(c?' en '+c+'.':', sin rubro. Podés clasificarlo en la lista.')));limpiar();
@@ -459,6 +467,14 @@ function preguntaTicket(id,b){
     else if(a==='nuevo'){tkId=id;$('tkF').click()}
     else if(confirm('¿Quitar la foto de este ticket?')){const g=gastos.find(x=>x.id===id);
       try{await db.doc('gastos/'+id).update({ticket:null});if(g?.ticket)sb.storage.from('resumenes').remove([g.ticket]);toast('Ticket quitado.')}catch{toast('No se pudo quitar.')}}};
+}
+$('tkForm').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/')){mal('Elegí una foto (JPG o PNG).');return}mal('');tkPend=f;pintarForm()};
+$('tkQuitar').onclick=()=>{tkPend=null;pintarForm()};
+async function subirTicket(id,f){
+  const bl=await achicar(f);if(bl.size>RMAX)throw new Error('foto grande');
+  const ruta='tickets/'+id+'/'+Date.now()+(bl.type==='image/png'?'.png':bl.type==='image/webp'?'.webp':'.jpg');
+  const{error}=await sb.storage.from('resumenes').upload(ruta,bl,{contentType:bl.type||'image/jpeg'});
+  if(error)throw new Error('subida');return ruta;
 }
 const malL=t=>{$('malL').textContent=t;$('malL').hidden=!t};
 async function entrar(user){
