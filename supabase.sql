@@ -1,0 +1,47 @@
+-- Nuestros gastos: tablas y reglas de seguridad para Supabase.
+-- Pegar completo en Supabase > SQL Editor > Run. Antes, cambiar los dos mails del final.
+
+create table public.miembros (
+  email text primary key,
+  persona text not null check (persona in ('emmanuel','macarena'))
+);
+
+create table public.docs (
+  coleccion text not null,          -- 'gastos', 'ingresos' o 'rubros'
+  id text not null,
+  data jsonb not null,
+  fecha text,                       -- AAAA-MM-DD, para filtrar por mes
+  updated_at timestamptz not null default now(),
+  primary key (coleccion, id)
+);
+create index docs_coleccion_fecha on public.docs (coleccion, fecha);
+
+alter table public.miembros enable row level security;
+alter table public.docs enable row level security;
+
+-- Permisos para usuarios con sesión (el proyecto no los da solos). "anon" no recibe ninguno.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.docs to authenticated;
+grant select on public.miembros to authenticated;
+
+-- Solo los mails de la tabla "miembros" pueden leer y escribir gastos.
+create function public.es_miembro() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.miembros where lower(email) = lower(auth.jwt() ->> 'email'))
+$$;
+revoke execute on function public.es_miembro() from public, anon;
+grant execute on function public.es_miembro() to authenticated;
+
+create policy miembros_leer_propio on public.miembros
+  for select to authenticated using (lower(email) = lower(auth.jwt() ->> 'email'));
+
+create policy docs_solo_miembros on public.docs
+  for all to authenticated using (public.es_miembro()) with check (public.es_miembro());
+
+-- Cambios en vivo entre los dos celulares.
+alter publication supabase_realtime add table public.docs;
+
+-- CAMBIAR por los mails reales con los que van a entrar:
+insert into public.miembros (email, persona) values
+  ('MAIL_DE_EMMANUEL@ejemplo.com', 'emmanuel'),
+  ('MAIL_DE_MACARENA@ejemplo.com', 'macarena');
