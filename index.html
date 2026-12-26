@@ -200,7 +200,7 @@ const enCampo=n=>n.toLocaleString('es-AR',{maximumFractionDigits:2});
 const recordar=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch{return null}};
 const guardado=recordar('gastos-quien');
 let db=null,mes=hoy().slice(0,7),gastos=[],ingresos=[],listoIng=false,bajaIng=null,tipo='gasto',propias=[],listo=false,reloj=0,relojT=0;
-let tkPend=null;
+let tkPend=null,arr={emmanuel:0,macarena:0},arrT=0;
 let quien=P[guardado]?guardado:'',cat='',cuando='hoy',edit=null,fCat='',fQuien='',ocupado=false,abierto='';
 
 const boton=(v,t,on,c)=>`<button type="button" data-v="${esc(v)}" aria-pressed="${on}"${c?` style="--c:${c}"`:''}>${esc(t)}</button>`;
@@ -221,12 +221,12 @@ function pintarForm(){
 function pintar(){
   const g=gastos.filter(x=>x.fecha.startsWith(mes)),t=suma(g),de=i=>suma(g.filter(x=>x.pago===i));
   $('mes').textContent=nomMes(mes,true);
-  const ing=ingresos.filter(x=>x.fecha.startsWith(mes)).sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(b.creado).localeCompare(String(a.creado))),ti=suma(ing),ip=i=>suma(ing.filter(x=>x.quien===i)),queda=Math.round((ti-t)*100)/100,conIng=listo&&listoIng&&ti>0;
+  const ing=ingresos.filter(x=>x.fecha.startsWith(mes)).sort((a,b)=>b.fecha.localeCompare(a.fecha)||String(b.creado).localeCompare(String(a.creado))),ti=suma(ing),ip=i=>suma(ing.filter(x=>x.quien===i)),ar=i=>arr[i]||0,tc=Math.round((ar('emmanuel')+ar('macarena'))*100)/100,queda=Math.round((tc+ti-t)*100)/100,conIng=listo&&listoIng&&(ti>0||tc!==0);
   $('etq').textContent=!listo?'':conIng?(queda>=0?'Les queda en ':'Se pasaron en ')+nomMes(mes):'Gastaron en '+nomMes(mes);
-  $('resu').textContent=conIng?`Ingresaron ${pesos(ti)} · Gastaron ${pesos(t)}`:listo&&listoIng?'Cargá los sueldos para ver cuánto les queda.':'';
+  $('resu').textContent=conIng?`${tc?`Vienen de antes ${pesos(tc)} · `:''}Ingresaron ${pesos(ti)} · Gastaron ${pesos(t)}`:listo&&listoIng?'Cargá los sueldos para ver cuánto les queda.':'';
   $('total').textContent=!listo?'$…':pesos(conIng?Math.abs(queda):t);$('total').style.setProperty('--n',Math.max(6,$('total').textContent.length));
   const den=conIng?Math.max(ti,t):t;$('barra').innerHTML=t?IDS.map(i=>`<i class="p${i[0]}" style="width:${de(i)/den*100}%"></i>`).join(''):'';
-  $('partes').innerHTML=IDS.map(i=>{const l=g.filter(x=>x.pago===i);return `<div class="par" style="--c:${i[0]==='e'?'#1f4fd8':'#cf2a2d'}"><span>${P[i].n} pagó</span><b>${listo?pesos(de(i)):'…'}</b><small>${listo&&t?Math.round(de(i)/t*100)+'% · ':''}${l.length} ${l.length===1?'gasto':'gastos'}</small>${conIng&&ip(i)>0?`<small>Ingresó ${pesos(ip(i))} · queda ${pesos(Math.round((ip(i)-de(i))*100)/100)}</small>`:''}</div>`}).join('');
+  $('partes').innerHTML=IDS.map(i=>{const l=g.filter(x=>x.pago===i);return `<div class="par" style="--c:${i[0]==='e'?'#1f4fd8':'#cf2a2d'}"><span>${P[i].n} pagó</span><b>${listo?pesos(de(i)):'…'}</b><small>${listo&&t?Math.round(de(i)/t*100)+'% · ':''}${l.length} ${l.length===1?'gasto':'gastos'}</small>${conIng&&(ip(i)>0||ar(i)!==0)?`<small>${ar(i)!==0?`De antes ${pesos(ar(i))} · `:''}Ingresó ${pesos(ip(i))} · ${Math.round((ar(i)+ip(i)-de(i))*100)/100<0?'debe':'queda'} ${pesos(Math.abs(Math.round((ar(i)+ip(i)-de(i))*100)/100))}</small>`:''}</div>`}).join('');
   $('ingT').textContent='Ingresos de '+nomMes(mes);
   $('ings').innerHTML=ing.map(x=>`<button type="button" class="ing" data-id="${esc(x.id)}" style="--c:${P[x.quien]?.c}" aria-label="Corregir ${esc(x.nota||'ingreso')}, ${pesos(x.monto)}"><span>${esc(x.nota||'Ingreso')}<small>${esc(P[x.quien]?.n)} · ${dia(x.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short'})}</small></span><b>+${pesos(x.monto)}</b></button>`).join('')||`<p class="vacio">${listoIng?'Todavía no cargaron ingresos este mes. Elegí "Ingreso" arriba para anotar el sueldo.':''}</p>`;
   const por={};for(const x of g)(por[x.rubro]??=[]).push(x);
@@ -287,23 +287,31 @@ function toast(t,des){const b=$('toast').querySelector('button');$('toast').quer
 const fallo=e=>e?.code==='quota_exceeded'?'No hay más lugar para guardar gastos. Hay que borrar algunos viejos.':e?.code==='invalid_argument'?'No tenés permiso para guardar. Hace falta acceso de Editor.':'No se pudo guardar. Revisá la conexión y probá de nuevo.';
 const oidos=new Map(); // mes -> {baja, docs, ok}: una consulta por mes, para no pasar el tope de cada una
 const ventana=()=>[-5,-4,-3,-2,-1,0].map(k=>mover(mes,k));
+function cargarArr(){
+  clearTimeout(arrT);arrT=setTimeout(async()=>{
+    if(!sb||!db)return;const m=mes;
+    const{data,error}=await sb.rpc('arrastre',{desde:m+'-01'});
+    if(error||m!==mes)return;
+    const n={emmanuel:0,macarena:0};for(const r of data||[])if(r.persona in n)n[r.persona]=Math.round(Number(r.saldo)*100)/100;
+    arr=n;pintar();
+  },250)}
 function juntar(){
   const v=ventana();gastos=v.flatMap(m=>oidos.get(m)?.docs||[]);
   const a=oidos.get(mes);listo=!!a&&(a.ok||a.docs.length>0);
   if(v.every(m=>oidos.get(m)?.ok)){clearTimeout(reloj);avisar('')}
-  pintar();pintarForm();
+  cargarArr();pintar();pintarForm();
 }
 function oirIngresos(){
   bajaIng?.();ingresos=[];listoIng=false;
   bajaIng=db.collection('ingresos').where('fecha','>=',mover(mes,-5)+'-01').where('fecha','<=',mes+'-31').limit(1000).onSnapshot(s=>{
     ingresos=s.docs.map(d=>({nota:'',creado:'',...d.data(),id:d.id})).filter(i=>typeof i.monto==='number'&&/^\d{4}-\d\d-\d\d$/.test(i.fecha));
     if(!s.metadata.fromCache||ingresos.length)listoIng=true;
-    pintar();
+    cargarArr();pintar();
   },()=>{});
 }
 function escuchar(){
   if(!db){pintar();return}
-  cargarRes();
+  cargarRes();cargarArr();
   oirIngresos();
   const v=ventana();clearTimeout(reloj);
   for(const[m,o]of oidos)if(!v.includes(m)){o.baja();oidos.delete(m)}
