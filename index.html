@@ -166,12 +166,12 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <fieldset id="frub"><legend>Rubro</legend><div class="chips" id="cats"></div><input class="txt corto" id="nueva" maxlength="30" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo" hidden></fieldset>
 <fieldset><legend>Cuándo</legend><div class="chips" id="dias"></div><input class="txt corto" id="fecha" type="date" aria-label="Fecha del gasto" hidden></fieldset>
 <div><label for="nota">Nota (opcional)</label><input class="txt" id="nota" maxlength="120" autocomplete="off" placeholder="Por ejemplo: compra del mes"></div>
-<fieldset id="ftk"><legend>Foto del ticket o factura (opcional)</legend><div class="fila"><label class="subir" for="tkForm">Sacar o elegir foto</label><input id="tkForm" type="file" accept="image/*" hidden><button type="button" id="tkQuitar" hidden>Quitar foto</button></div><p class="vacio" id="tkNom"></p></fieldset>
+<fieldset id="ftk"><legend>Foto del ticket o factura (opcional)</legend><div class="fila"><label class="subir" for="tkCam">Sacar foto</label><input id="tkCam" type="file" accept="image/*" capture="environment" hidden><label class="subir" for="tkForm">Elegir de la galería</label><input id="tkForm" type="file" accept="image/*" hidden><button type="button" id="tkQuitar" hidden>Quitar foto</button></div><p class="vacio" id="tkNom"></p></fieldset>
 <p class="mal" id="mal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="ok">Guardar gasto</button><button type="button" id="cancelar" hidden>Cancelar</button><button type="button" id="borrar" hidden>Borrar</button></div>
 </form>
 <section id="ing"><h2 id="ingT">Ingresos</h2><div id="ings"></div></section></div>
-<input id="tkF" type="file" accept="image/*" hidden>
+<input id="tkF" type="file" accept="image/*" hidden><input id="tkFC" type="file" accept="image/*" capture="environment" hidden>
 <section id="res"><h2 id="resT">Resúmenes de tarjeta</h2><p class="vacio" id="resAyuda">Subí el PDF o la foto del resumen de este mes.</p>
 <div id="resL"></div>
 <div class="fila"><label class="subir" for="resF">Adjuntar resumen</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
@@ -376,7 +376,7 @@ alTocar('filtro',v=>{if(v==='x')fCat='';else fQuien=v;pintar();foco('filtro',v)}
 alTocar('resumen',v=>{fCat=fCat===v?'':v;pintar();if(fCat)$('lista').scrollIntoView({block:'start'})});
 alTocar('movs',(v,b)=>{
   const{r,pone,id}=b.dataset;if($('form').hidden)return;
-  if(b.dataset.tk){const g=gastos.find(x=>x.id===b.dataset.tk);if(g?.ticket)preguntaTicket(g.id,b);else{tkId=b.dataset.tk;$('tkF').click()}return}
+  if(b.dataset.tk){const g=gastos.find(x=>x.id===b.dataset.tk);if(g?.ticket)preguntaTicket(g.id,b);else preguntaTicket(b.dataset.tk,b,true);return}
   if(r){abierto=abierto===r?'':r;pintar();[...$('movs').querySelectorAll('.r')].find(x=>x.dataset.r===r)?.focus();return}
   if(pone){const q=abierto;abierto='';pintar();db.doc('gastos/'+q).update({rubro:pone}).then(()=>toast('Pasó a '+pone+'.'),e=>toast(fallo(e)));return}
   const g=gastos.find(x=>x.id===id);if(!g||$('form').hidden)return;edit=g;tipo='gasto';quien=g.pago;cat=g.rubro===SIN?'':g.rubro;cuando='otra';$('fecha').value=g.fecha;$('monto').value=enCampo(g.monto);$('nota').value=g.nota;mal('');pintarForm();$('form').scrollIntoView({block:'start'})});
@@ -474,7 +474,7 @@ $('resL').onclick=async e=>{
 let tkId='';
 const achicar=async f=>{try{const im=await createImageBitmap(f),k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
   const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.82));return bl&&bl.size<f.size?bl:f}catch{return f}};
-$('tkF').onchange=async e=>{
+$('tkFC').onchange=$('tkF').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';const id=tkId;if(!f||!id||!sb||!db)return;
   if(!f.type.startsWith('image/')){toast('Elegí una foto (JPG o PNG).');return}
   toast('Subiendo la foto…');
@@ -494,18 +494,19 @@ async function verTicket(id){
   if(error||!data?.signedUrl){w?.close();toast('No se pudo abrir el ticket.');return}
   if(w)w.location=data.signedUrl;else location.href=data.signedUrl;
 }
-function preguntaTicket(id,b){
+function preguntaTicket(id,b,nueva){
   let q=$('tkQ');if(q){const mismo=q.dataset.id===id;q.remove();if(mismo)return}
   q=document.createElement('div');q.id='tkQ';q.dataset.id=id;
-  q.innerHTML='<button type="button" data-a="ver">Ver ticket</button><button type="button" data-a="nuevo">Cambiar foto</button><button type="button" data-a="quitar">Quitar</button>';
+  q.innerHTML=(nueva?'':'<button type="button" data-a="ver">Ver ticket</button>')+'<button type="button" data-a="cam">'+(nueva?'Sacar foto':'Sacar otra foto')+'</button><button type="button" data-a="gal">'+(nueva?'Elegir de la galería':'Elegir otra')+'</button>'+(nueva?'':'<button type="button" data-a="quitar">Quitar</button>');
   b.closest('.fil').appendChild(q);
   q.onclick=async e=>{const a=e.target.dataset.a;if(!a)return;q.remove();
     if(a==='ver')verTicket(id);
-    else if(a==='nuevo'){tkId=id;$('tkF').click()}
+    else if(a==='cam'){tkId=id;$('tkFC').click()}
+    else if(a==='gal'){tkId=id;$('tkF').click()}
     else if(confirm('¿Quitar la foto de este ticket?')){const g=gastos.find(x=>x.id===id);
       try{await db.doc('gastos/'+id).update({ticket:null});if(g?.ticket)sb.storage.from('resumenes').remove([g.ticket]);toast('Ticket quitado.')}catch{toast('No se pudo quitar.')}}};
 }
-$('tkForm').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/')){mal('Elegí una foto (JPG o PNG).');return}mal('');tkPend=f;pintarForm()};
+$('tkCam').onchange=$('tkForm').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/')){mal('Elegí una foto (JPG o PNG).');return}mal('');tkPend=f;pintarForm()};
 $('tkQuitar').onclick=()=>{tkPend=null;pintarForm()};
 async function subirTicket(id,f){
   const bl=await achicar(f);if(bl.size>RMAX)throw new Error('foto grande');
