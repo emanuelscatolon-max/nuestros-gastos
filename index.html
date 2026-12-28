@@ -103,6 +103,12 @@ legend,label{font-weight:600;padding:0;margin-bottom:6px;display:block}
 .pf{display:flex;gap:10px;flex-wrap:wrap}.pf label{display:grid;gap:4px;font-weight:600;flex:1;min-width:140px}
 #perP .mal{background:#fff;padding:6px 10px;border-radius:6px}
 #perP .ok{background:var(--tinta);color:#fff}body.enper .mes button{visibility:hidden}body.enper #res{display:none}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}.chk input{width:22px;height:22px}
+#imp summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+#imp select{min-height:44px;border:0;border-radius:8px;background:var(--field);color:inherit;padding:0 8px;max-width:100%}
+.im{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;border-bottom:1px solid var(--line);padding:8px 0}
+.im input[type=checkbox]{width:24px;height:24px;grid-row:1/3}.im .t{overflow-wrap:anywhere}.im b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.im small{grid-column:2/4;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.im.off{opacity:.55}
 .fila{display:flex;gap:8px;flex-wrap:wrap}.fila button:not(.ok){min-height:54px}
 .mal{color:var(--m);font-weight:600;margin:0}
 .aviso{background:var(--field);border-radius:8px;padding:12px 14px;margin:0}
@@ -176,6 +182,19 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <div id="resL"></div>
 <div class="fila"><label class="subir" for="resF">Adjuntar resumen</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
 <p class="mal" id="resMal" role="alert" hidden></p></section>
+<section id="imp"><h2>Importar pagos</h2>
+<details id="impD"><summary>Traer pagos de Mercado Pago, MODO o del banco</summary>
+<p class="vacio">Descargá el archivo CSV de tus movimientos y subilo acá. Revisás la lista antes de guardar, y lo que ya cargaste no se repite.</p>
+<div class="fila"><label class="subir" for="impF">Elegir archivo CSV</label><input id="impF" type="file" accept=".csv,text/csv,text/plain" hidden></div>
+<div id="impV" hidden>
+<fieldset><legend>Quién pagó</legend><div class="dos" id="impQ"></div></fieldset>
+<div class="pf" id="impC"></div>
+<label class="chk"><input type="checkbox" id="impPos"> Los montos positivos también son gastos</label>
+<p class="vacio" id="impR"></p>
+<div id="impL"></div>
+<p class="mal" id="impMal" role="alert" hidden></p>
+<div class="fila"><button type="button" class="ok" id="impOk">Importar</button><button type="button" id="impNo">Cancelar</button></div>
+</div></details></section>
 <section id="graficas"><h2>Gráficas</h2>
 <div><h4>Gasto por rubro, uno contra otro</h4><div class="ley cab"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div id="resumen"></div></div>
 <div id="gm"><h4>Últimos seis meses</h4><div class="ley"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div class="cols" id="cols"></div><p class="lee" id="leeMes"></p>
@@ -353,6 +372,87 @@ $('perVer').onclick=()=>{
   m('');fCat='';escuchar();$('perP').hidden=true;$('perB').setAttribute('aria-expanded',false);$('perB').textContent='Cambiar período';
 };
 $('perMes').onclick=()=>{per=null;fCat='';$('perP').hidden=true;$('perB').textContent='Ver por período';$('perB').setAttribute('aria-expanded',false);escuchar()};
+const norm=t=>String(t??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+function parseCSV(txt){
+  txt=txt.replace(/^\uFEFF/,'');const l1=txt.split(/\r?\n/,1)[0]||'';
+  const sep=[';','\t',','].map(c=>[c,l1.split(c).length]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[];let r=[],c='',q=false;
+  for(let i=0;i<txt.length;i++){const ch=txt[i];
+    if(q){if(ch==='"'){if(txt[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===sep){r.push(c);c=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&txt[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}
+    else c+=ch}
+  if(c||r.length){r.push(c);if(r.some(x=>x.trim()))rows.push(r)}
+  return rows}
+const fechaDe=t=>{t=String(t||'').trim();let m=t.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m)return m[1]+'-'+m[2]+'-'+m[3];
+  m=t.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);return m?(m[3].length===2?'20'+m[3]:m[3])+'-'+p2(m[2])+'-'+p2(m[1]):''};
+const montoDe=t=>{t=String(t??'').replace(/[^\d,.\-()]/g,'');if(!t)return NaN;const neg=/^-|^\(.*\)$|-$/.test(t);const n=leer(t.replace(/[-()]/g,''));return isNaN(n)?NaN:neg?-n:n};
+const hashe=t=>{let h=5381;for(let i=0;i<t.length;i++)h=(h*33)^t.charCodeAt(i);return(h>>>0).toString(36)};
+const ADIV=[[/supermerc|carrefour|coto|jumbo|disco|dia\b|changomas|walmart|verduler|carnicer|panader|almacen/,'Supermercado'],[/shell|ypf|axion|uber|cabify|sube|peaje|estacionamiento|trenes|colectivo/,'Transporte'],[/edenor|edesur|metrogas|aysa|personal|claro|movistar|telecentro|fibertel|netflix|spotify|youtube|disney|luz|gas\b|internet|expensas/,'Servicios'],[/farmac|medic|clinica|osde|swiss|galeno|dentista/,'Salud'],[/restaurant|resto|cafe|bar\b|pedidosya|rappi|mcdonald|burger|heladeria|cine|bacanal/,'Salidas'],[/ropa|zapat|zara|h&m|dexter|nike|adidas/,'Ropa']];
+const adivina=d=>{const n=norm(d);for(const[re,r]of ADIV)if(re.test(n))return r;return SIN};
+let imp=null,impQuien='';
+const PICK={f:[/transaction_date_short|fecha de origen|fecha de compra|^fecha$|fecha|date/],m:[/transaction_amount|valor de la compra/,/^monto|importe|amount|valor|debito|total/],d:[/descripcion|description|detalle|concepto|comercio|establecimiento|negocio/],i:[/source_id|id de operacion|operacion en mercado pago|numero de operacion|nro.*operacion|^id$|codigo de operacion/]};
+const pickCol=(h,res)=>{for(const re of res){const i=h.findIndex(x=>re.test(norm(x)));if(i>=0)return i}return-1};
+function armarImp(){
+  const{rows,hdr,cols,posGasto}=imp;
+  const hayNeg=rows.some(r=>montoDe(r[cols.m])<0),cuenta={};
+  imp.items=rows.map((r,k)=>{
+    const fecha=fechaDe(r[cols.f]),m=montoDe(r[cols.m]),desc=String(r[cols.d]??'').trim().replace(/\s+/g,' '),id=cols.i>=0?String(r[cols.i]??'').trim():'';
+    if(!fecha||isNaN(m)||m===0)return null;
+    const esGasto=m<0||posGasto||!hayNeg,monto=Math.abs(m);
+    const base=id?'id:'+id:'h:'+hashe(fecha+'|'+monto+'|'+norm(desc));cuenta[base]=(cuenta[base]||0)+1;
+    const ref=base+(id?'':'#'+cuenta[base]);
+    const igual=imp.viejos.some(x=>x.ref===ref),parecido=!igual&&imp.viejos.some(x=>x.fecha===fecha&&Math.abs(x.monto-monto)<0.01);
+    const prev=imp.items?.find(y=>y.k===k);
+    return{k,fecha,monto,desc,ref,esGasto,igual,parecido,on:prev?prev.on:(esGasto&&!igual&&!parecido),rubro:prev?.rubro||adivina(desc)};
+  }).filter(Boolean).sort((a,b)=>b.fecha.localeCompare(a.fecha));
+  pintarImp();
+}
+function pintarImp(){
+  const{items,hdr,cols}=imp,op=(sel)=>'<option value="-1">(ninguna)</option>'+hdr.map((h,i)=>`<option value="${i}"${i===sel?' selected':''}>${esc(h||'Columna '+(i+1))}</option>`).join('');
+  $('impQ').innerHTML=IDS.map(i=>boton(i,P[i].n,impQuien===i,P[i].c)).join('');
+  $('impC').innerHTML=[['f','Fecha'],['m','Monto'],['d','Descripción'],['i','ID (evita repetidos)']].map(([k,t])=>`<label>${t}<select data-col="${k}">${op(cols[k])}</select></label>`).join('');
+  $('impPos').checked=!!imp.posGasto;
+  const sel=items.filter(x=>x.on),tot=suma(sel.map(x=>({monto:x.monto})));
+  $('impR').textContent=items.length?`${items.length} movimientos en el archivo. Marcados: ${sel.length}, suman ${pesos(tot)}.`+(items.length>300?' Se muestran los 300 más nuevos.':''):'No encontré movimientos. Revisá las columnas de Fecha y Monto.';
+  const rb=rubros();
+  $('impL').innerHTML=items.slice(0,300).map(x=>`<div class="im${x.on?'':' off'}"><input type="checkbox" data-k="${x.k}" ${x.on?'checked':''}${x.igual?' disabled':''} aria-label="Importar ${esc(x.desc)}"><span class="t">${esc(x.desc||'Sin descripción')}<br><small>${dia(x.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'})}${x.igual?' · ya cargado':x.parecido?' · parece repetido':!x.esGasto?' · ingreso, no se importa':''}</small></span><b>${pesos(x.monto)}</b><small><select data-r="${x.k}" aria-label="Rubro">${[...rb,SIN].filter((v,i,a)=>a.indexOf(v)===i).map(c=>`<option${c===x.rubro?' selected':''}>${esc(c)}</option>`).join('')}</select></small></div>`).join('');
+  $('impOk').disabled=!sel.length||!impQuien;$('impOk').textContent=sel.length?`Importar ${sel.length} ${sel.length===1?'gasto':'gastos'}`:'Importar';
+}
+$('impF').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f||!sb||!db)return;
+  const m=t=>{$('impMal').textContent=t;$('impMal').hidden=!t};m('');
+  if(f.size>5*1024*1024){$('impV').hidden=false;m('El archivo pesa más de 5 MB. Bajalo por períodos más cortos.');return}
+  let todo=parseCSV(await f.text());
+  let h0=todo.findIndex((r,i)=>i<20&&r.length>=3&&r.some(x=>/fecha|date/.test(norm(x))));if(h0<0)h0=0;
+  const hdr=todo[h0]||[],rows=todo.slice(h0+1),cols={};for(const k in PICK)cols[k]=pickCol(hdr,PICK[k]);
+  if(cols.d<0)cols.d=hdr.findIndex((_,i)=>![cols.f,cols.m,cols.i].includes(i));
+  imp={hdr,rows,cols,posGasto:false,viejos:[],items:null};
+  $('impV').hidden=false;if(!impQuien)impQuien=quien;
+  const ds=rows.map(r=>fechaDe(r[cols.f])).filter(Boolean).sort();
+  if(ds.length){
+    const{data}=await sb.from('docs').select('data').eq('coleccion','gastos').gte('fecha',ds[0]).lte('fecha',ds.at(-1)).limit(1000);
+    imp.viejos=(data||[]).map(x=>({ref:x.data?.ref,fecha:x.data?.fecha,monto:x.data?.monto}));
+  }
+  armarImp();
+};
+$('impC').onchange=e=>{const k=e.target.dataset.col;if(!k||!imp)return;imp.cols[k]=+e.target.value;imp.items=null;armarImp()};
+$('impPos').onchange=e=>{imp.posGasto=e.target.checked;imp.items=null;armarImp()};
+$('impQ').onclick=e=>{const b=e.target.closest('button');if(!b)return;impQuien=b.dataset.v;pintarImp()};
+$('impL').onchange=e=>{
+  const k=e.target.dataset.k??e.target.dataset.r;if(k==null||!imp)return;const it=imp.items.find(x=>x.k==k);if(!it)return;
+  if(e.target.dataset.k!=null)it.on=e.target.checked;else it.rubro=e.target.value;pintarImp()};
+$('impNo').onclick=()=>{imp=null;$('impV').hidden=true;$('impMal').hidden=true};
+$('impOk').onclick=async()=>{
+  const lista=imp?.items.filter(x=>x.on);if(!lista?.length||!impQuien||!db)return;
+  $('impOk').disabled=true;$('impOk').textContent='Importando…';let hechos=0,mal=0;
+  for(let i=0;i<lista.length;i+=15){
+    await Promise.all(lista.slice(i,i+15).map(async x=>{try{await db.collection('gastos').doc().set({fecha:x.fecha,monto:x.monto,rubro:x.rubro,pago:impQuien,nota:x.desc.slice(0,120),creado:new Date().toISOString(),ref:x.ref,origen:'importado'});hechos++}catch{mal++}}))}
+  imp=null;$('impV').hidden=true;
+  toast(mal?`Se importaron ${hechos}; ${mal} fallaron. Probá de nuevo con el mismo archivo: no se repiten.`:`Se importaron ${hechos} ${hechos===1?'gasto':'gastos'}.`);
+  const mx=lista.map(x=>x.fecha).sort().at(-1);if(mx&&(per?(mx<per.d||mx>per.h):mx.slice(0,7)!==mes))irA(mx.slice(0,7));
+};
 const irA=m=>{mes=m;per=null;fCat='';escuchar()};
 function limpiar(){edit=null;tkPend=null;cat='';cuando='hoy';for(const i of['monto','nueva','fecha','nota'])$(i).value='';mal('');pintarForm()}
 $('prev').onclick=()=>irA(mover(mes,-1));$('next').onclick=()=>irA(mover(mes,1));
@@ -393,7 +493,7 @@ $('form').onsubmit=async e=>{
   if(falta){mal(falta[0]);if(falta[1])$(falta[1]).focus();return}
   if(!db){mal('Todavía no hay conexión. Esperá unos segundos y probá de nuevo.');return}
   mal('');ocupado=true;pintarForm();
-  const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(edit?.ticket?{ticket:edit.ticket}:{})};
+  const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(edit?.ticket?{ticket:edit.ticket}:{}),...(edit?.ref?{ref:edit.ref,origen:edit.origen}:{})};
   try{
     const rf=edit?db.doc(col+'/'+edit.id):db.collection(col).doc();let viejo='';
     if(tipo==='gasto'&&tkPend){
