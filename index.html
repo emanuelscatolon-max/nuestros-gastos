@@ -637,6 +637,21 @@ $('fl').onsubmit=async e=>{
   else $('pw').value='';
 };
 $('salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
+let compPend=/[?&]compartido=1/.test(location.search);
+async function tomarCompartido(){
+  if(!compPend)return;compPend=false;
+  try{history.replaceState(null,'',location.pathname)}catch(_){}
+  try{
+    const c=await caches.open('compartido-v1'),r=await c.match('./foto');if(!r)return;
+    const b=await r.blob();await c.delete('./foto');
+    if(!b.type.startsWith('image/')){return}
+    edit=null;tipo='gasto';
+    tkPend=new File([b],decodeURIComponent(r.headers.get('X-Nombre')||'comprobante.jpg'),{type:b.type});
+    pintarForm();mal('');
+    $('titulo').scrollIntoView({behavior:'smooth'});
+  }catch(_){}
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 async function empezar(d){
   if(d?.mes){mes=d.mes;quien=d.quien;cat=d.cat;cuando=d.cuando;edit=d.edit;tipo=d.tipo||'gasto';for(const i in d.v)$(i).value=d.v[i]}
   pintarForm();pintar();
@@ -644,7 +659,7 @@ async function empezar(d){
   if(!cfg?.SUPABASE_URL||/PEGAR/.test(cfg.SUPABASE_URL)||!window.supabase){document.body.classList.remove('sin');avisar('Falta conectar la base de datos: completá el archivo config.js (los pasos están en el README).');return}
   sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
   const lento=setTimeout(()=>avisar('Está tardando en conectar. Sigo intentando.'),10000);
-  sb.auth.onAuthStateChange((ev,ses)=>{clearTimeout(lento);entrar(ses?.user)});
+  sb.auth.onAuthStateChange((ev,ses)=>{clearTimeout(lento);entrar(ses?.user);if(ses?.user)tomarCompartido()});
 }
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({mes,quien,cat,cuando,edit,tipo,v:Object.fromEntries(['monto','nueva','fecha','nota','buscar'].map(i=>[i,$(i).value]))}));
