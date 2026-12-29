@@ -3,6 +3,11 @@ const CACHE = 'compartido-v1';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
+  // La página siempre se pide fresca, para que las mejoras se vean al recargar.
+  if (e.request.mode === 'navigate' && e.request.method === 'GET') {
+    e.respondWith(fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' }).catch(() => fetch(e.request)));
+    return;
+  }
   const u = new URL(e.request.url);
   if (e.request.method !== 'POST' || !u.pathname.endsWith('/compartir-comprobante')) return;
   e.respondWith((async () => {
