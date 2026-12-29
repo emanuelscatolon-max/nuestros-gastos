@@ -1,4 +1,4 @@
-# Nuestros gastos (versión web con usuarios propios)
+# GASTOS EMMA y MAQUI (versión web con usuarios propios)
 
 Sitio estático para que Emmanuel y Macarena carguen gastos e ingresos en pesos, los clasifiquen por rubro y los vean lado a lado. Cada uno entra con su mail y su contraseña. No hace falta cuenta de Claude, y el enlace es público, pero sin usuario y contraseña no se ve ningún dato.
 

@@ -1,4 +1,4 @@
--- Nuestros gastos: tablas y reglas de seguridad para Supabase.
+-- GASTOS EMMA y MAQUI: tablas y reglas de seguridad para Supabase.
 -- Pegar completo en Supabase > SQL Editor > Run. Antes, cambiar los dos mails del final.
 
 create table public.miembros (
