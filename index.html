@@ -241,7 +241,7 @@ function pintarForm(){
   $('nueva').hidden=cat!=='+';$('fecha').hidden=cuando!=='otra';
   const ei=tipo==='ingreso';
   $('tipo').hidden=!!edit;$('tipo').innerHTML=[['gasto','Gasto'],['ingreso','Ingreso']].map(([v,t])=>boton(v,t,tipo===v)).join('');
-  $('lq').textContent=ei?'Quién cobró':'Quién pagó';$('frub').hidden=ei;$('ftk').hidden=ei;$('tkNom').textContent=tkPend?'Foto lista: '+tkPend.name:edit?.ticket?'Este gasto ya tiene una foto. Si elegís otra, la reemplaza.':'';$('tkQuitar').hidden=!tkPend;
+  $('lq').textContent=ei?'Quién cobró':'Quién pagó';$('frub').hidden=ei;$('ftk').hidden=ei;$('tkNom').textContent=tkPend?(tkPend.type==='application/pdf'?'Comprobante PDF listo: ':'Foto lista: ')+tkPend.name+(leidoDe===tkPend?'. Leí el monto del comprobante: revisalo antes de guardar.':''):edit?.ticket?'Este gasto ya tiene una foto. Si elegís otra, la reemplaza.':'';$('tkQuitar').hidden=!tkPend;
   $('nota').placeholder=ei?'Por ejemplo: sueldo de diciembre':'Por ejemplo: compra del mes';
   $('titulo').textContent=(edit?'Corregir ':'Cargar un ')+(ei?'ingreso':'gasto');
   $('ok').textContent=ocupado?'Guardando…':edit?'Guardar cambios':ei?'Guardar ingreso':'Guardar gasto';$('ok').disabled=ocupado;
@@ -530,6 +530,7 @@ function mkdb(){
     add:d=>ref(c,crypto.randomUUID()).set(d)});
   return{collection:c=>q(c),doc:p=>{const[c,id]=p.split('/');return ref(c,id)}};
 }
+const extDe=t=>t==='application/pdf'?'.pdf':t==='image/png'?'.png':t==='image/webp'?'.webp':'.jpg';
 const RMAX=10*1024*1024,RTIPOS=['application/pdf','image/jpeg','image/png','image/webp'];
 const resMal=t=>{$('resMal').textContent=t;$('resMal').hidden=!t};
 const limpio=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\w.\-]+/g,'_').slice(-80);
@@ -580,7 +581,7 @@ $('tkFC').onchange=$('tkF').onchange=async e=>{
   toast('Subiendo la foto…');
   const bl=await achicar(f);
   if(bl.size>RMAX){toast('La foto pesa más de 10 MB.');return}
-  const g=gastos.find(x=>x.id===id),ruta='tickets/'+id+'/'+Date.now()+(bl.type==='image/png'?'.png':bl.type==='image/webp'?'.webp':'.jpg');
+  const g=gastos.find(x=>x.id===id),ruta='tickets/'+id+'/'+Date.now()+extDe(bl.type);
   const{error}=await sb.storage.from('resumenes').upload(ruta,bl,{contentType:bl.type||'image/jpeg'});
   if(error){toast('No se pudo subir la foto. Probá de nuevo.');return}
   try{await db.doc('gastos/'+id).update({ticket:ruta})}catch{toast('Se subió la foto pero no se pudo guardar en el gasto.');return}
@@ -610,7 +611,7 @@ $('tkCam').onchange=$('tkForm').onchange=e=>{const f=e.target.files[0];e.target.
 $('tkQuitar').onclick=()=>{tkPend=null;pintarForm()};
 async function subirTicket(id,f){
   const bl=await achicar(f);if(bl.size>RMAX)throw new Error('foto grande');
-  const ruta='tickets/'+id+'/'+Date.now()+(bl.type==='image/png'?'.png':bl.type==='image/webp'?'.webp':'.jpg');
+  const ruta='tickets/'+id+'/'+Date.now()+extDe(bl.type);
   const{error}=await sb.storage.from('resumenes').upload(ruta,bl,{contentType:bl.type||'image/jpeg'});
   if(error)throw new Error('subida');return ruta;
 }
@@ -637,7 +638,7 @@ $('fl').onsubmit=async e=>{
   else $('pw').value='';
 };
 $('salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
-let ocrW=null;
+let ocrW=null,leidoDe=null;
 const cargaJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 const MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function datosDe(texto){
@@ -645,19 +646,37 @@ function datosDe(texto){
   const re=/(?:\$|ARS)\s*(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/gi,c=[];
   L.forEach((l,i)=>{let m;re.lastIndex=0;while((m=re.exec(l))){const n=leer(m[1].replace(/\s/g,''));if(n>0)c.push({n,i,k:/monto|total|importe|pagaste|transferiste|enviaste|abonaste|pago/i.test(l+' '+(L[i-1]||''))})}});
   if(!c.length)L.forEach((l0,i)=>{const l=l0+' '+(L[i+1]||'');const m=l.match(/(?:monto|total|importe|pagaste|transferiste|abonaste)\D{0,15}(\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:,\d{1,2})?)/i);if(m){const n=leer(m[1].replace(/\s/g,''));if(n>0)c.push({n,i,k:true})}});
-  const e=c.find(x=>x.k)||c[0];if(e)r.monto=e.n;
-  const T=texto.toLowerCase();let m=T.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/),f='';
-  if(m)f=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
-  else{m=T.match(/(\d{1,2})\s+(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?\s+(?:de\s+)?(\d{4})/);
+  const tot=[];L.forEach((l,i)=>{if(/^total\b/i.test(l)&&!/descuent|ahorro|iva|impuesto|items|art[ií]culos|cantidad/i.test(l)){const q=(l+' '+(L[i+1]||'')).match(/(\d{1,3}(?:\.\d{3})*,\d{2}|\d+,\d{2})/);if(q){const n=leer(q[1]);if(n>0)tot.push(n)}}});
+  const e=c.find(x=>x.k)||c[0];if(tot.length)r.monto=tot[tot.length-1];else if(e)r.monto=e.n;
+  const T=texto.toLowerCase();let m,f='';const okF=x=>/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x)&&x<=hoy()&&x>=hoy(-400);
+  for(const q of T.matchAll(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/g)){const x=q[3]+'-'+q[2].padStart(2,'0')+'-'+q[1].padStart(2,'0');if(okF(x)){f=x;break}}
+  if(!f){m=T.match(/(\d{1,2})\s+(?:de\s+)?(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*\.?\s+(?:de\s+)?(\d{4})/);
     if(m)f=m[3]+'-'+String(Math.max(0,MESES.indexOf(m[2]==='set'?'sep':m[2]))+1).padStart(2,'0')+'-'+m[1].padStart(2,'0')}
   if(!f){m=T.match(/(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2})(?!\d)/);if(m)f='20'+m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')}
   if(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(f)&&f<=hoy()&&f>=hoy(-400))r.fecha=f;
   const i=L.findIndex(l=>/^(para|destinatario|comercio|pagaste a|enviaste a|transferiste a|cobr[oó]|nombre|destino|beneficiario)\b/i.test(l));
   if(i>=0){let t=L[i].replace(/^(para|destinatario|comercio|pagaste a|enviaste a|transferiste a|cobr[oó]|nombre|destino|beneficiario)\s*:?\s*/i,'').trim();if(!t&&L[i+1])t=L[i+1];t=t.replace(/[^\p{L}\p{N} .&'-]/gu,'').trim().slice(0,60);if(t.length>2)r.lugar=t}
+  if(!r.lugar){const j=L.findIndex(l=>/\bS\.?\s?A\.?\s*$|\bS\.?R\.?L\.?\s*$|^cuit/i.test(l));
+    const h=j>0?L[j-1]:'';if(/\p{L}{3}/u.test(h)&&h.length<=50)r.lugar=h.replace(/[^\p{L}\p{N} .&'-]/gu,'').trim()}
   return r;
+}
+async function textoPdf(f){
+  if(!window.pdfjsLib)await cargaJs('vendor/pdf/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise;let t='';
+  for(let n=1;n<=Math.min(doc.numPages,3);n++){
+    const pg=await doc.getPage(n),tc=await pg.getTextContent(),f2=new Map();
+    for(const it of tc.items){if(!it.str.trim())continue;const y=Math.round(it.transform[5]/3);if(!f2.has(y))f2.set(y,[]);f2.get(y).push(it)}
+    t+=[...f2.entries()].sort((a,b)=>b[0]-a[0]).map(([,v])=>v.sort((a,b)=>a.transform[4]-b.transform[4]).map(x=>x.str).join(' ')).join('\n')+'\n';
+  }
+  if(t.replace(/\s/g,'').length>=30)return{texto:t};
+  const pg=await doc.getPage(1),vp=pg.getViewport({scale:2.2}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+  await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  return{imagen:await new Promise(r=>c.toBlob(r,'image/png'))};
 }
 async function leerComprobante(f){
   try{
+    if(f.type==='application/pdf'){const p=await textoPdf(f);if(p.texto){const d=datosDe(p.texto);if(d.monto)return d}f=p.imagen||f}
     if(!window.Tesseract)await cargaJs('vendor/ocr/tesseract.min.js');
     if(!ocrW)ocrW=await Tesseract.createWorker('spa',1,{workerPath:'vendor/ocr/worker.min.js',corePath:'vendor/ocr/',langPath:'vendor/ocr/',gzip:false});
     let{data}=await ocrW.recognize(f),d=datosDe(data.text||'');
@@ -672,7 +691,7 @@ async function tomarCompartido(){
   try{
     const c=await caches.open('compartido-v1'),r=await c.match('./foto');if(!r)return;
     const b=await r.blob();await c.delete('./foto');
-    if(!b.type.startsWith('image/')){return}
+    if(!b.type.startsWith('image/')&&b.type!=='application/pdf'){return}
     edit=null;tipo='gasto';
     tkPend=new File([b],decodeURIComponent(r.headers.get('X-Nombre')||'comprobante.jpg'),{type:b.type});
     pintarForm();mal('');
@@ -683,7 +702,7 @@ async function tomarCompartido(){
     if(!$('monto').value)$('monto').value=enCampo(d.monto);
     if(d.fecha&&d.fecha!==hoy()){cuando=d.fecha===hoy(-1)?'ayer':'otra';$('fecha').value=d.fecha}
     if(d.lugar&&!$('nota').value)$('nota').value=d.lugar;
-    pintarForm();mal('');$('tkNom').textContent='Foto lista: '+foto.name+'. Leí el monto del comprobante: revisalo antes de guardar.';
+    leidoDe=foto;pintarForm();mal('');$('tkNom').textContent=(foto.type==='application/pdf'?'Comprobante PDF listo: ':'Foto lista: ')+foto.name+'. Leí el monto del comprobante: revisalo antes de guardar.';
   }catch(_){}
 }
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
