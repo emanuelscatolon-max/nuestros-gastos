@@ -144,6 +144,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 .vacio{color:var(--soft);margin:8px 0}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:5}
 #toast button{background:none;font-weight:600;text-decoration:underline}
+#vAl{display:block;background:#fff;color:#1b180c;border-left:6px solid #cf2a2d;border-radius:8px;padding:10px 14px;margin:10px 0;text-decoration:none;line-height:1.35}#vAl b{display:block;font-weight:600;font-size:18px}#vAl span{text-decoration:underline;text-underline-offset:3px}
 #venc{padding-top:28px;scroll-margin-top:8px}#venc h2{margin-bottom:4px}
 #venc ul{list-style:none;margin:0 0 14px;padding:0;display:grid;column-gap:64px}
 #venc li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
@@ -158,6 +159,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <header><div class="w">
 <div class="top"><h1>GASTOS EMMA y MAQUI</h1>
 <div class="mes"><button id="prev" aria-label="Mes anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 4l-8 8 8 8"/></svg></button><span id="mes" aria-live="polite"></span><button id="next" aria-label="Mes siguiente"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 4l8 8-8 8"/></svg></button></div></div>
+<a id="vAl" href="#venc" hidden></a>
 <div class="per"><button type="button" id="perB" aria-expanded="false">Ver por período</button>
 <div id="perP" hidden><div class="pf"><label>Desde<input class="txt" id="pd" type="date"></label><label>Hasta<input class="txt" id="ph" type="date"></label></div>
 <div class="chips" id="perR"><button type="button" data-d="7">Últimos 7 días</button><button type="button" data-d="30">Últimos 30 días</button><button type="button" data-d="90">Últimos 90 días</button></div>
@@ -674,6 +676,8 @@ function pintarVen(){
   const p=vens.filter(v=>!v.pagado).sort(vOrden),g=vens.filter(v=>v.pagado).sort((a,b)=>b.pagadoEl.localeCompare(a.pagadoEl)),u=p.filter(v=>v.vence&&vFalta(v)<0).length,s=p.filter(v=>v.vence&&vFalta(v)>=0&&vFalta(v)<=7).length;
   $('vRes').textContent=!p.length?'No hay vencimientos pendientes.':p.length+(p.length===1?' pendiente':' pendientes')+(u?` · ${u} ${u===1?'vencido':'vencidos'}`:'')+(s?` · ${s} en los próximos 7 días`:'');
   $('vPend').innerHTML=p.map(vFila).join('');$('vPagD').hidden=!g.length;$('vPagS').textContent=`Pagados (${g.length})`;$('vPag').innerHTML=g.map(vFila).join('');
+  const x=p.filter(v=>v.vence&&vFalta(v)>=0)[0]||p[0];$('vAl').hidden=!p.length;
+  if(x)$('vAl').innerHTML=`<b>${esc(x.concepto)}: ${esc(vEstado(x).replace(/^./,c=>c.toLowerCase()))}${x.monto?' · '+pesos(x.monto):''}</b><span>${p.length===1?'Ver el vencimiento':`Ver los ${p.length} vencimientos pendientes`}</span>`;
   pintarCarga();
 }
 function pintarCarga(){
