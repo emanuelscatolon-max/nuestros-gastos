@@ -49,13 +49,13 @@ h1{font-size:34px}
 .ing small{display:block;font-size:14px;color:var(--c);font-weight:600}
 .ing b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #salir{margin-top:14px;background:var(--tinta);color:#fff;font-weight:600;padding:0 18px}
-body.sin header,body.sin main{visibility:hidden}
+body.sin header,body.sin #venc,body.sin main{visibility:hidden}
 #login{position:fixed;inset:0;z-index:10;background:var(--sol);color:var(--tinta);display:grid;place-items:center;padding:16px;overflow:auto}
 #login form{width:min(100%,380px);display:grid;gap:14px}
 #login .txt{background:#fff;color:#1b180c;border-color:#0003}
 #login .mal{color:#9b1c1f}
 #login .ok{background:var(--tinta);color:#fff;flex:none}
-nav{display:flex;gap:4px 22px;margin:10px 0 -12px}
+nav{display:flex;flex-wrap:wrap;gap:4px 22px;margin:10px 0 -12px}
 nav a{color:inherit;font-weight:600;min-height:44px;display:flex;align-items:center;text-underline-offset:4px}
 #graficas{display:grid;gap:34px}#graficas h2{margin:0 0 -14px}
 h4{font-size:19px;line-height:1.3;margin:0 0 2px}
@@ -144,6 +144,15 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 .vacio{color:var(--soft);margin:8px 0}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:5}
 #toast button{background:none;font-weight:600;text-decoration:underline}
+#venc{padding-top:28px;scroll-margin-top:8px}#venc h2{margin-bottom:4px}
+#venc ul{list-style:none;margin:0 0 14px;padding:0;display:grid;column-gap:64px}
+#venc li{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:10px 0}
+#venc .vd{flex:1;background:none;padding:4px 0;text-align:left;line-height:1.3;overflow-wrap:anywhere}#venc .vd:hover strong{text-decoration:underline}
+#venc em{font-style:normal;font-weight:600;font-size:14px;color:var(--soft);display:block}#venc .ur em{color:var(--m)}
+#venc strong{font-weight:600;font-size:18px;display:block}#venc small{color:var(--soft);font-size:14px;display:block}
+#venc .vm{text-align:right;flex:none}#venc .vm b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-bottom:4px}
+#venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#vImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok){background:var(--bg)}
+@media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:40px 64px;align-items:start}#graficas{grid-column:2;grid-row:1/3}}
 </style></head><body class="sin">
 <header><div class="w">
@@ -159,9 +168,21 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <div class="barra" id="barra" aria-hidden="true"></div>
 <p id="resu"></p>
 <div class="partes" id="partes"></div>
-<nav aria-label="Secciones"><a href="#cargar">Cargar</a><a href="#graficas">Gráficas</a><a href="#lista">Movimientos</a></nav>
+<nav aria-label="Secciones"><a href="#venc">Vencimientos</a><a href="#cargar">Cargar</a><a href="#graficas">Gráficas</a><a href="#lista">Movimientos</a></nav>
 <button type="button" id="salir">Salir</button>
 </div></header>
+<section id="venc" class="w"><h2>Vencimientos</h2><p class="vacio" id="vRes">Cargando…</p>
+<div id="vImp" hidden></div>
+<ul id="vPend"></ul>
+<div class="fila"><button type="button" id="vMas">Agregar vencimiento</button></div>
+<form id="vForm" novalidate hidden>
+<div><label for="vCon">Qué hay que pagar</label><input class="txt" id="vCon" maxlength="60" autocomplete="off" placeholder="Por ejemplo: tarjeta Visa"></div>
+<div><label for="vMonto">Monto (si lo sabés)</label><input class="txt" id="vMonto" inputmode="decimal" autocomplete="off"></div>
+<div><label for="vFec">Fecha de vencimiento (si la sabés)</label><input class="txt" id="vFec" type="date"></div>
+<div><label for="vDet">Nota (opcional)</label><input class="txt" id="vDet" maxlength="120" autocomplete="off"></div>
+<p class="mal" id="vMal" role="alert" hidden></p>
+<div class="fila"><button class="ok" id="vOk">Guardar vencimiento</button><button type="button" id="vNo">Cancelar</button><button type="button" id="vBor" hidden>Borrar</button></div></form>
+<details id="vPagD" hidden><summary id="vPagS"></summary><ul id="vPag"></ul></details></section>
 <main class="w">
 <div id="cargar"><p class="aviso" id="aviso" role="status">Cargando los gastos…</p>
 <form id="form" novalidate>
@@ -626,6 +647,7 @@ async function entrar(user){
   else avisar('Tu mail todavía no está autorizado en esta app. Pedile a quien la armó que lo agregue.');
   document.body.classList.remove('sin');
   pintarForm();escuchar();
+  db.collection('vencimientos').onSnapshot(s=>{vens=s.docs.map(x=>({id:x.id,...vLimpio(x.data())})).filter(v=>v.concepto);pintarVen()},()=>{$('vRes').textContent='No se pudieron cargar los vencimientos. Sigo intentando.'});
   db.collection('rubros').onSnapshot(s=>{propias=s.docs.map(x=>x.data().nombre).filter(x=>typeof x==='string');pintarForm()},()=>{});
 }
 $('fl').onsubmit=async e=>{
@@ -638,6 +660,64 @@ $('fl').onsubmit=async e=>{
   else $('pw').value='';
 };
 $('salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
+// Vencimientos: {concepto, detalle, aviso, vence ('' si no se sabe), monto (null si no se sabe), pagado, pagadoEl, creado}
+let vens=[],vEdit=null,vCarga=null;
+const FE=/^\d{4}-\d\d-\d\d$/;
+const vLimpio=d=>({concepto:String(d.concepto||'').slice(0,60),detalle:String(d.detalle||'').slice(0,120),aviso:String(d.aviso||'').slice(0,40),vence:FE.test(d.vence)?d.vence:'',monto:typeof d.monto==='number'&&d.monto>0?d.monto:null,pagado:d.pagado===true,pagadoEl:FE.test(d.pagadoEl)?d.pagadoEl:'',creado:String(d.creado||'')});
+const vFalta=v=>Math.round((dia(v.vence)-dia(hoy()))/864e5);
+const vEstado=v=>{if(!v.vence)return v.aviso||'Sin fecha';const n=vFalta(v);return n<0?'Venció el '+dia(v.vence).toLocaleDateString('es-AR',{day:'numeric',month:'long'}):n===0?'Vence hoy':n===1?'Vence mañana':n<=7?`Vence en ${n} días`:'Vence el '+dia(v.vence).toLocaleDateString('es-AR',{day:'numeric',month:'long'})};
+const vUrge=v=>v.vence?vFalta(v)<=7:!!v.aviso;
+const vDetalle=v=>[v.vence&&vFalta(v)>=0&&vFalta(v)<=7?dia(v.vence).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase()):'',v.vence?v.aviso:'',v.detalle].filter(Boolean).join(' · ');
+const vOrden=(a,b)=>(a.vence||(a.aviso?'9998':'9999')).localeCompare(b.vence||(b.aviso?'9998':'9999'))||a.concepto.localeCompare(b.concepto);
+const vFila=v=>`<li class="${!v.pagado&&vUrge(v)?'ur':''}"><button type="button" class="vd" data-ved="${esc(v.id)}" aria-label="Corregir ${esc(v.concepto)}"><em>${esc(v.pagado?'Pagado'+(v.pagadoEl?' el '+dia(v.pagadoEl).toLocaleDateString('es-AR',{day:'numeric',month:'long'}):''):vEstado(v))}</em><strong>${esc(v.concepto)}</strong><small>${esc(v.pagado?v.detalle:vDetalle(v))}</small></button><div class="vm"><b>${v.monto?pesos(v.monto):'Sin monto'}</b><button type="button" data-vpg="${esc(v.id)}" aria-label="${v.pagado?'Volver a pendiente':'Marcar como pagado'}: ${esc(v.concepto)}">${v.pagado?'Volver a pendiente':'Ya lo pagué'}</button></div></li>`;
+function pintarVen(){
+  const p=vens.filter(v=>!v.pagado).sort(vOrden),g=vens.filter(v=>v.pagado).sort((a,b)=>b.pagadoEl.localeCompare(a.pagadoEl)),u=p.filter(v=>v.vence&&vFalta(v)<0).length,s=p.filter(v=>v.vence&&vFalta(v)>=0&&vFalta(v)<=7).length;
+  $('vRes').textContent=!p.length?'No hay vencimientos pendientes.':p.length+(p.length===1?' pendiente':' pendientes')+(u?` · ${u} ${u===1?'vencido':'vencidos'}`:'')+(s?` · ${s} en los próximos 7 días`:'');
+  $('vPend').innerHTML=p.map(vFila).join('');$('vPagD').hidden=!g.length;$('vPagS').textContent=`Pagados (${g.length})`;$('vPag').innerHTML=g.map(vFila).join('');
+  pintarCarga();
+}
+function pintarCarga(){
+  const n=vCarga?vCarga.filter(x=>!vens.some(v=>v.id===x.id)):[];$('vImp').hidden=!vCarga;if(!vCarga)return;
+  $('vImp').innerHTML=n.length?`<b>${n.length===1?'Hay 1 vencimiento para agregar':`Hay ${n.length} vencimientos para agregar`}</b><p>${n.map(x=>esc(x.concepto)).join(', ')}</p><div class="fila"><button type="button" class="ok" data-vc="si">Agregar</button><button type="button" data-vc="no">Ahora no</button></div>`:'<p>Estos vencimientos ya están cargados.</p><div class="fila"><button type="button" data-vc="no">Cerrar</button></div>';
+}
+// El enlace trae los datos después del #, que el navegador no manda a ningún servidor.
+function leerCarga(){
+  const m=location.hash.match(/^#vencimientos=([\w-]+)$/);if(!m)return;
+  try{history.replaceState(null,'',location.pathname)}catch(_){}
+  try{
+    const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+    vCarga=a.slice(0,50).filter(x=>/^[\w-]{1,60}$/.test(x.id)&&x.concepto).map(x=>({id:x.id,...vLimpio(x),pagado:false,pagadoEl:''}));if(!vCarga.length)vCarga=null;
+  }catch(_){vCarga=null}
+  if(db)pintarVen();
+}
+leerCarga();addEventListener('hashchange',leerCarga);
+$('vImp').onclick=async e=>{
+  const b=e.target.closest('[data-vc]');if(!b)return;
+  if(b.dataset.vc==='no'){vCarga=null;pintarCarga();return}
+  b.disabled=true;
+  try{const n=vCarga.filter(x=>!vens.some(v=>v.id===x.id));for(const{id,...d}of n){const x={...d,creado:new Date().toISOString()};await db.doc('vencimientos/'+id).set(x);if(!vens.some(v=>v.id===id))vens.push({id,...x})}vCarga=null;pintarVen();toast('Vencimientos agregados.')}
+  catch(x){b.disabled=false;toast(fallo(x))}
+};
+function vCerrar(){vEdit=null;$('vForm').hidden=true;$('vMas').hidden=false;$('vForm').reset();$('vMal').hidden=true}
+function vAbrir(v){vEdit=v;$('vForm').hidden=false;$('vMas').hidden=true;$('vBor').hidden=!v;$('vMal').hidden=true;$('vCon').value=v?.concepto||'';$('vMonto').value=v?.monto?enCampo(v.monto):'';$('vFec').value=v?.vence||'';$('vDet').value=v?.detalle||'';$('vOk').textContent=v?'Guardar cambios':'Guardar vencimiento';$('vCon').focus()}
+$('vMas').onclick=()=>vAbrir(null);$('vNo').onclick=vCerrar;
+const vPoner=(id,d)=>{const s=vens;vens=[...vens.filter(v=>v.id!==id),...(d?[{id,...d}]:[])];pintarVen();return(d?db.doc('vencimientos/'+id).set(d):db.doc('vencimientos/'+id).delete()).catch(e=>{vens=s;pintarVen();toast(fallo(e));throw e})};
+$('venc').addEventListener('click',e=>{
+  const a=e.target.closest('[data-ved]'),b=e.target.closest('[data-vpg]');
+  if(a){const v=vens.find(x=>x.id===a.dataset.ved);if(v)vAbrir(v)}
+  if(b&&db){const v=vens.find(x=>x.id===b.dataset.vpg);if(!v)return;const{id,...d}=v;vPoner(id,{...d,pagado:!v.pagado,pagadoEl:v.pagado?'':hoy()}).then(()=>toast(v.pagado?v.concepto+' vuelve a pendientes.':v.concepto+' quedó como pagado.',()=>vPoner(id,d).catch(()=>{})),()=>{})}
+});
+$('vBor').onclick=()=>{const{id,...d}=vEdit;vCerrar();vPoner(id,null).then(()=>toast('Vencimiento borrado.',()=>vPoner(id,d).catch(()=>{})),()=>{})};
+$('vForm').onsubmit=async e=>{
+  e.preventDefault();const m=t=>{$('vMal').textContent=t;$('vMal').hidden=false},c=$('vCon').value.trim(),t=$('vMonto').value.trim(),monto=t?leer(t):null;
+  if(!c){m('Escribí qué hay que pagar.');$('vCon').focus();return}
+  if(t&&!(monto>0)){m('Escribí un monto, por ejemplo 12.500, o dejalo vacío.');$('vMonto').focus();return}
+  if(!db){m('Todavía no hay conexión. Probá de nuevo en unos segundos.');return}
+  const{id=crypto.randomUUID(),...d}=vEdit||{};
+  $('vOk').disabled=true;
+  try{await vPoner(id,{...vLimpio({...d,concepto:c,detalle:$('vDet').value.trim(),vence:$('vFec').value,monto}),creado:d.creado||new Date().toISOString()});vCerrar();toast('Vencimiento guardado.')}catch(_){}
+  $('vOk').disabled=false;
+};
 let ocrW=null,leidoDe=null;
 const cargaJs=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
 const MESES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
