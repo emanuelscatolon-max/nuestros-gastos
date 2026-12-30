@@ -49,7 +49,7 @@ h1{font-size:34px}
 .ing small{display:block;font-size:14px;color:var(--c);font-weight:600}
 .ing b{font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap}
 #salir{margin-top:14px;background:var(--tinta);color:#fff;font-weight:600;padding:0 18px}
-body.sin header,body.sin #venc,body.sin main{visibility:hidden}
+body.sin header,body.sin #venc,body.sin #cuo,body.sin main{visibility:hidden}
 #login{position:fixed;inset:0;z-index:10;background:var(--sol);color:var(--tinta);display:grid;place-items:center;padding:16px;overflow:auto}
 #login form{width:min(100%,380px);display:grid;gap:14px}
 #login .txt{background:#fff;color:#1b180c;border-color:#0003}
@@ -144,6 +144,10 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 .vacio{color:var(--soft);margin:8px 0}
 #toast{position:fixed;inset:auto 16px 16px;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;z-index:5}
 #toast button{background:none;font-weight:600;text-decoration:underline}
+#cuo{padding-top:36px;scroll-margin-top:8px}#cuo h2{margin-bottom:4px}#cuo h4{margin-top:14px}
+.cm{display:grid;grid-template-columns:7.2em 1fr auto;gap:0 12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}.cm b{font-variant-numeric:tabular-nums;font-size:18px}.cm i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--sol)}.cm small{grid-column:1/-1;color:var(--soft);font-size:14px}
+.cc{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:7px 0}.cc span{overflow-wrap:anywhere;line-height:1.35}.cc small{display:block;color:var(--soft);font-size:14px}.cc b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:18px;margin-left:auto}.cc button{font-size:14px;flex:none;padding:0 10px}
+@media(min-width:860px){#cuG{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 64px}}
 #vAl{display:block;background:#fff;color:#1b180c;border-left:6px solid #cf2a2d;border-radius:8px;padding:10px 14px;margin:10px 0;text-decoration:none;line-height:1.35}#vAl b{display:block;font-weight:600;font-size:18px}#vAl span{text-decoration:underline;text-underline-offset:3px}
 #venc{padding-top:28px;scroll-margin-top:8px}#venc h2{margin-bottom:4px}
 #venc ul{list-style:none;margin:0 0 14px;padding:0;display:grid;column-gap:64px}
@@ -170,7 +174,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <div class="barra" id="barra" aria-hidden="true"></div>
 <p id="resu"></p>
 <div class="partes" id="partes"></div>
-<nav aria-label="Secciones"><a href="#venc">Vencimientos</a><a href="#cargar">Cargar</a><a href="#graficas">Gráficas</a><a href="#lista">Movimientos</a></nav>
+<nav aria-label="Secciones"><a href="#venc">Vencimientos</a><a href="#cuo">Cuotas</a><a href="#cargar">Cargar</a><a href="#graficas">Gráficas</a><a href="#lista">Movimientos</a></nav>
 <button type="button" id="salir">Salir</button>
 </div></header>
 <section id="venc" class="w"><h2>Vencimientos</h2><p class="vacio" id="vRes">Cargando…</p>
@@ -185,6 +189,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <p class="mal" id="vMal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="vOk">Guardar vencimiento</button><button type="button" id="vNo">Cancelar</button><button type="button" id="vBor" hidden>Borrar</button></div></form>
 <details id="vPagD" hidden><summary id="vPagS"></summary><ul id="vPag"></ul></details></section>
+<section id="cuo" class="w"><h2>Cuotas de tarjetas</h2><p class="vacio" id="cuR">Cargando…</p><div id="cuG"><div id="cuM"></div><div id="cuL"></div></div></section>
 <main class="w">
 <div id="cargar"><p class="aviso" id="aviso" role="status">Cargando los gastos…</p>
 <form id="form" novalidate>
@@ -650,6 +655,7 @@ async function entrar(user){
   document.body.classList.remove('sin');
   pintarForm();escuchar();
   db.collection('vencimientos').onSnapshot(s=>{vens=s.docs.map(x=>({id:x.id,...vLimpio(x.data())})).filter(v=>v.concepto);pintarVen()},()=>{$('vRes').textContent='No se pudieron cargar los vencimientos. Sigo intentando.'});
+  db.collection('cuotas').onSnapshot(s=>{cuos=s.docs.map(x=>({id:x.id,...cLimpio(x.data())})).filter(cVale);pintarCuo()},()=>{$('cuR').textContent='No se pudieron cargar las cuotas. Sigo intentando.'});
   db.collection('rubros').onSnapshot(s=>{propias=s.docs.map(x=>x.data().nombre).filter(x=>typeof x==='string');pintarForm()},()=>{});
 }
 $('fl').onsubmit=async e=>{
@@ -663,7 +669,8 @@ $('fl').onsubmit=async e=>{
 };
 $('salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
 // Vencimientos: {concepto, detalle, aviso, vence ('' si no se sabe), monto (null si no se sabe), pagado, pagadoEl, creado}
-let vens=[],vEdit=null,vCarga=null;
+let vens=[],vEdit=null,vCarga=null,vPisa=false;
+let cuos=[],cCarga=null;
 const FE=/^\d{4}-\d\d-\d\d$/;
 const vLimpio=d=>({concepto:String(d.concepto||'').slice(0,60),detalle:String(d.detalle||'').slice(0,120),aviso:String(d.aviso||'').slice(0,40),vence:FE.test(d.vence)?d.vence:'',monto:typeof d.monto==='number'&&d.monto>0?d.monto:null,pagado:d.pagado===true,pagadoEl:FE.test(d.pagadoEl)?d.pagadoEl:'',creado:String(d.creado||'')});
 const vFalta=v=>Math.round((dia(v.vence)-dia(hoy()))/864e5);
@@ -681,25 +688,51 @@ function pintarVen(){
   pintarCarga();
 }
 function pintarCarga(){
-  const n=vCarga?vCarga.filter(x=>!vens.some(v=>v.id===x.id)):[];$('vImp').hidden=!vCarga;if(!vCarga)return;
+  const n=vCarga?vCarga.filter(x=>vPisa||!vens.some(v=>v.id===x.id)):[];$('vImp').hidden=!vCarga;if(!vCarga)return;
+  if(cCarga){const t=cCarga.reduce((s,c)=>s+c.monto*c.faltan,0);$('vImp').innerHTML=`<b>Para cargar: ${n.length?(n.length===1?'1 vencimiento':n.length+' vencimientos')+' y ':''}${cCarga.length===1?'1 compra':cCarga.length+' compras'} en cuotas</b><p>${n.map(x=>esc(x.concepto)+(x.monto?' '+pesos(x.monto):'')).join(', ')}${n.length?'. ':''}Cuotas que faltan: ${pesos(Math.round(t*100)/100)}.</p><div class="fila"><button type="button" class="ok" data-vc="si">Agregar</button><button type="button" data-vc="no">Ahora no</button></div>`;return}
   $('vImp').innerHTML=n.length?`<b>${n.length===1?'Hay 1 vencimiento para agregar':`Hay ${n.length} vencimientos para agregar`}</b><p>${n.map(x=>esc(x.concepto)).join(', ')}</p><div class="fila"><button type="button" class="ok" data-vc="si">Agregar</button><button type="button" data-vc="no">Ahora no</button></div>`:'<p>Estos vencimientos ya están cargados.</p><div class="fila"><button type="button" data-vc="no">Cerrar</button></div>';
 }
 // El enlace trae los datos después del #, que el navegador no manda a ningún servidor.
 function leerCarga(){
-  const m=location.hash.match(/^#vencimientos=([\w-]+)$/);if(!m)return;
+  const m=location.hash.match(/^#(vencimientos|cargar)=([\w-]+)$/);if(!m)return;
   try{history.replaceState(null,'',location.pathname)}catch(_){}
   try{
-    const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
-    vCarga=a.slice(0,50).filter(x=>/^[\w-]{1,60}$/.test(x.id)&&x.concepto).map(x=>({id:x.id,...vLimpio(x),pagado:false,pagadoEl:''}));if(!vCarga.length)vCarga=null;
-  }catch(_){vCarga=null}
+    const a=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[2].replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))));
+    const pisa=m[1]==='cargar',lv=pisa?a.vencimientos||[]:a;
+    cCarga=(pisa&&a.cuotas||[]).slice(0,200).filter(x=>/^[\w-]{1,60}$/.test(x.id)).map(x=>({id:x.id,...cLimpio(x)})).filter(cVale);if(!cCarga.length)cCarga=null;
+    vPisa=pisa;vCarga=lv.slice(0,50).filter(x=>/^[\w-]{1,60}$/.test(x.id)&&x.concepto).map(x=>({id:x.id,...vLimpio(x),pagado:false,pagadoEl:''}));if(!vCarga.length&&!cCarga)vCarga=null;
+  }catch(_){vCarga=cCarga=null}
   if(db)pintarVen();
 }
+// Cuotas: {tarjeta, comercio, compra, monto (de cada cuota), total, desde 'AAAA-MM' (resumen de la próxima cuota al cargarla), faltan}
+const cLimpio=d=>({tarjeta:String(d.tarjeta||'').slice(0,40),comercio:String(d.comercio||'').slice(0,60),compra:FE.test(d.compra)?d.compra:'',monto:typeof d.monto==='number'?d.monto:0,total:Math.trunc(+d.total)||0,desde:/^\d{4}-\d\d$/.test(d.desde)?d.desde:'',faltan:Math.min(120,Math.trunc(+d.faltan)||0)});
+const cVale=c=>c.tarjeta&&c.comercio&&c.monto>0&&c.desde&&c.faltan>0;
+const cMeses=c=>Array.from({length:c.faltan},(_,k)=>mover(c.desde,k)).filter(m=>m>=hoy().slice(0,7));
+function pintarCuo(){
+  const l=cuos.map(c=>({...c,ms:cMeses(c)})).filter(c=>c.ms.length),r2=n=>Math.round(n*100)/100,tot=r2(l.reduce((s,c)=>s+c.monto*c.ms.length,0));
+  $('cuR').textContent=l.length?`Faltan pagar ${pesos(tot)} en ${l.length} ${l.length===1?'compra':'compras'}. No está sumado a los gastos.`:'No hay cuotas pendientes cargadas.';
+  const tj=[...new Set(l.map(c=>c.tarjeta))].sort(),de=(m,t)=>r2(l.filter(c=>(!t||c.tarjeta===t)&&c.ms.includes(m)).reduce((s,c)=>s+c.monto,0));
+  const ms=[...new Set(l.flatMap(c=>c.ms))].sort(),mx=Math.max(1,...ms.map(m=>de(m)));
+  const fila=m=>`<div class="cm"><span>${nomMes(m,true)}</span><span><i style="width:${de(m)/mx*100}%"></i></span><b>${pesos(de(m))}</b>${tj.length>1?`<small>${tj.filter(t=>de(m,t)).map(t=>esc(t)+' '+pesos(de(m,t))).join(' · ')}</small>`:''}</div>`;
+  const ab=$('cuM').querySelector('details')?.open,abL=new Set([...$('cuL').querySelectorAll('details[open]')].map(d=>d.dataset.t));
+  $('cuM').innerHTML=ms.length?`<h4>Por mes de resumen</h4>${ms.slice(0,6).map(fila).join('')}${ms.length>6?`<details${ab?' open':''}><summary>Ver ${ms.length-6} ${ms.length===7?'mes':'meses'} más</summary>${ms.slice(6).map(fila).join('')}</details>`:''}<p class="vacio">El mes es el del cierre del resumen. Se paga en el vencimiento que sigue a ese cierre.</p>`:'';
+  $('cuL').innerHTML=tj.map(t=>{const x=l.filter(c=>c.tarjeta===t).sort((a,b)=>b.monto*b.ms.length-a.monto*a.ms.length);return `<h4>${esc(t)}: ${pesos(r2(x.reduce((s,c)=>s+c.monto*c.ms.length,0)))}</h4><details data-t="${esc(t)}"${abL.has(t)?' open':''}><summary>Ver ${x.length===1?'la compra':`las ${x.length} compras`}</summary>${x.map(c=>`<div class="cc"><span>${esc(c.comercio)}<small>${c.ms.length===1?'Falta 1 cuota':`Faltan ${c.ms.length} cuotas`}${c.total?' de '+c.total:''} · hasta ${nomMes(c.ms.at(-1))} ${c.ms.at(-1).slice(0,4)}</small></span><b>${pesos(c.monto)}</b><button type="button" data-cb="${esc(c.id)}" aria-label="Quitar las cuotas de ${esc(c.comercio)}">Quitar</button></div>`).join('')}</details>`}).join('');
+}
+$('cuL').onclick=e=>{
+  const b=e.target.closest('[data-cb]');if(!b||!db)return;const c=cuos.find(x=>x.id===b.dataset.cb);if(!c)return;const{id,...d}=c;
+  cuos=cuos.filter(x=>x.id!==id);pintarCuo();
+  db.doc('cuotas/'+id).delete().then(()=>toast('Cuotas de '+c.comercio+' quitadas.',()=>{cuos=[...cuos.filter(x=>x.id!==id),c];pintarCuo();db.doc('cuotas/'+id).set(d).catch(x=>toast(fallo(x)))}),x=>{cuos=[...cuos,c];pintarCuo();toast(fallo(x))});
+};
 leerCarga();addEventListener('hashchange',leerCarga);
 $('vImp').onclick=async e=>{
   const b=e.target.closest('[data-vc]');if(!b)return;
-  if(b.dataset.vc==='no'){vCarga=null;pintarCarga();return}
+  if(b.dataset.vc==='no'){vCarga=cCarga=null;pintarCarga();return}
   b.disabled=true;
-  try{const n=vCarga.filter(x=>!vens.some(v=>v.id===x.id));for(const{id,...d}of n){const x={...d,creado:new Date().toISOString()};await db.doc('vencimientos/'+id).set(x);if(!vens.some(v=>v.id===id))vens.push({id,...x})}vCarga=null;pintarVen();toast('Vencimientos agregados.')}
+  try{
+    const n=vCarga.filter(x=>vPisa||!vens.some(v=>v.id===x.id)),cs=cCarga||[];
+    for(const{id,...d}of n){const y=vens.find(v=>v.id===id),x={...d,creado:y?.creado||new Date().toISOString(),pagado:!!y?.pagado,pagadoEl:y?.pagadoEl||''};await db.doc('vencimientos/'+id).set(x);vens=[...vens.filter(v=>v.id!==id),{id,...x}]}
+    await Promise.all(cs.map(({id,...d})=>db.doc('cuotas/'+id).set(d)));cuos=[...cuos.filter(c=>!cs.some(x=>x.id===c.id)),...cs];
+    vCarga=cCarga=null;pintarVen();pintarCuo();toast(cs.length?'Cuotas cargadas.':'Vencimientos agregados.')}
   catch(x){b.disabled=false;toast(fallo(x))}
 };
 function vCerrar(){vEdit=null;$('vForm').hidden=true;$('vMas').hidden=false;$('vForm').reset();$('vMal').hidden=true}
