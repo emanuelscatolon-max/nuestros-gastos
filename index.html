@@ -766,10 +766,10 @@ $('cuL').onclick=e=>{
 const MESN={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12};
 const PLATA='-?[\\d.]*\\d,\\d\\d';
 const fRes=(d,m,a)=>{const n=MESN[norm(m).slice(0,3)];return n?'20'+a+'-'+p2(n)+'-'+p2(d):''};
-async function lineasPdf(f){
+async function lineasPdf(f,clave){
   if(!window.pdfjsLib)await cargaJs('vendor/pdf/pdf.min.js');
   pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf/pdf.worker.min.js';
-  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,L=[];
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer()),password:clave||undefined}).promise,L=[];
   for(let n=1;n<=Math.min(doc.numPages,15);n++){
     const tc=await(await doc.getPage(n)).getTextContent(),fs=[];
     for(const it of tc.items.filter(i=>i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){const u=fs.at(-1);if(u&&Math.abs(u.y-it.transform[5])<3)u.v.push(it);else fs.push({y:it.transform[5],v:[it]})}
@@ -826,16 +826,27 @@ function pintarResN(){
   const fl=f=>dia(f).toLocaleDateString('es-AR',{day:'numeric',month:'long'});
   $('cuImp').innerHTML=`<b>${esc(r.tarjeta)}, resumen de ${nomMes(r.cierre.slice(0,7))}</b><ul><li>Vence el ${fl(r.vence)}: ${pesos(r.saldo)}${r.minimo>0?`, mínimo ${pesos(r.minimo)}`:''}</li><li>Quedan ${pesos(t(r.cuotas))} en ${r.cuotas.length} ${r.cuotas.length===1?'compra':'compras'} en cuotas</li>${nuevas.length?`<li>Nuevas: ${nuevas.map(c=>esc(c.comercio)).join(', ')}</li>`:''}${fuera.length?`<li>Se quitan porque ya no figuran: ${fuera.map(c=>esc(c.comercio)).join(', ')}</li>`:''}</ul>${r.dif.map(([m,b,n])=>`<p class="mal">En ${nomMes(m)} el banco informa ${pesos(b)} en cuotas y en el detalle sumé ${pesos(n)}. Revisalo.</p>`).join('')}${!r.banco.length?'<p class="mal">No encontré el total de cuotas por mes del banco, así que no pude controlar la suma. Revisala antes de cargar.</p>':''}<div class="fila"><button type="button" class="ok" data-rn="si">Reemplazar el resumen anterior</button><button type="button" data-rn="no">Cancelar</button></div>`;
 }
-$('cuF').onchange=async()=>{
+$('cuF').onchange=()=>{
   const f=$('cuF').files[0];$('cuF').value='';if(!f)return;resN=null;pintarResN();cuMal('');
   if(!db){cuMal('Todavía no hay conexión. Probá de nuevo en unos segundos.');return}
-  $('cuImp').hidden=false;$('cuImp').textContent='Leyendo el resumen…';
+  abrirResumen(f);
+};
+// La clave del PDF se usa solo acá, en el navegador: no se guarda ni se envía.
+function pedirClave(f,mal){
+  $('cuImp').hidden=false;
+  $('cuImp').innerHTML=`<form id="cuP" novalidate><label for="cuK">${mal?'Esa clave no abre el PDF. Probá de nuevo.':'El PDF tiene contraseña. Escribila para abrirlo.'}</label><input class="txt" id="cuK" type="password" autocomplete="off" autocapitalize="off"><p class="vacio">La clave queda en tu teléfono o compu: no se guarda ni se envía.</p><div class="fila"><button class="ok">Abrir</button><button type="button" id="cuKno">Cancelar</button></div></form>`;
+  $('cuP').onsubmit=e=>{e.preventDefault();const k=$('cuK').value;if(k)abrirResumen(f,k)};
+  $('cuKno').onclick=()=>pintarResN();
+  $('cuK').focus();
+}
+async function abrirResumen(f,clave){
+  cuMal('');$('cuImp').hidden=false;$('cuImp').textContent='Leyendo el resumen…';
   let r=null,e='No pude leer este resumen. Por ahora funciona con el PDF original de Visa y Mastercard del Banco Nación.';
-  try{r=leerResumen(await lineasPdf(f))}catch(x){if(x?.name==='PasswordException')e='El PDF tiene contraseña. Guardá una copia sin clave y probá de nuevo.'}
+  try{r=leerResumen(await lineasPdf(f,clave))}catch(x){if(x?.name==='PasswordException'){pedirClave(f,!!clave);return}}
   const u=r&&cuos.filter(c=>c.tarjeta===r.tarjeta).map(c=>c.desde).sort().at(-1);
   if(r&&u&&r.desde<u){e='Este resumen es anterior al que ya está cargado. No cambié nada.';r=null}
   if(r)r.archivo=f;resN=r;pintarResN();if(!r)cuMal(e);
-};
+}
 $('cuImp').onclick=async e=>{
   const b=e.target.closest('[data-rn]');if(!b||!resN)return;if(b.dataset.rn==='no'){resN=null;pintarResN();return}
   b.disabled=true;const r=resN,vid=m=>'nacion-'+r.p+'-'+m,fuera=cuos.filter(c=>c.tarjeta===r.tarjeta&&!r.cuotas.some(x=>x.id===c.id));
