@@ -7,7 +7,7 @@ create table public.miembros (
 );
 
 create table public.docs (
-  coleccion text not null,          -- 'gastos', 'ingresos', 'rubros', 'vencimientos' o 'cuotas'
+  coleccion text not null,          -- 'gastos', 'ingresos', 'rubros', 'vencimientos', 'cuotas' o 'cierres'
   id text not null,
   data jsonb not null,
   fecha text,                       -- AAAA-MM-DD, para filtrar por mes
