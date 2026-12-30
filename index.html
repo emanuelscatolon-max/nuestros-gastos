@@ -156,7 +156,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 #venc em{font-style:normal;font-weight:600;font-size:14px;color:var(--soft);display:block}#venc .ur em{color:var(--m)}
 #venc strong{font-weight:600;font-size:18px;display:block}#venc small{color:var(--soft);font-size:14px;display:block}
 #venc .vm{text-align:right;flex:none}#venc .vm b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-bottom:4px}
-#venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#vImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok){background:var(--bg)}
+#venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#cuImp ul{margin:8px 0;padding-left:20px}#vImp,#cuImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok),#cuImp .fila button:not(.ok){background:var(--bg)}
 @media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:40px 64px;align-items:start}#graficas{grid-column:2;grid-row:1/3}}
 </style></head><body class="sin">
@@ -189,7 +189,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <p class="mal" id="vMal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="vOk">Guardar vencimiento</button><button type="button" id="vNo">Cancelar</button><button type="button" id="vBor" hidden>Borrar</button></div></form>
 <details id="vPagD" hidden><summary id="vPagS"></summary><ul id="vPag"></ul></details></section>
-<section id="cuo" class="w"><h2>Cuotas de tarjetas</h2><p class="vacio" id="cuR">Cargando…</p><div id="cuG"><div id="cuM"></div><div id="cuL"></div></div></section>
+<section id="cuo" class="w"><h2>Cuotas de tarjetas</h2><p class="vacio" id="cuR">Cargando…</p><div class="fila"><label class="subir" for="cuF">Cargar el resumen nuevo (PDF)</label><input id="cuF" type="file" accept="application/pdf" hidden></div><p class="mal" id="cuMal" role="alert" hidden></p><div id="cuImp" hidden></div><div id="cuG"><div id="cuM"></div><div id="cuL"></div></div></section>
 <main class="w">
 <div id="cargar"><p class="aviso" id="aviso" role="status">Cargando los gastos…</p>
 <form id="form" novalidate>
@@ -707,10 +707,12 @@ function leerCarga(){
 // Cuotas: {tarjeta, comercio, compra, monto (de cada cuota), total, desde 'AAAA-MM' (resumen de la próxima cuota al cargarla), faltan}
 const cLimpio=d=>({tarjeta:String(d.tarjeta||'').slice(0,40),comercio:String(d.comercio||'').slice(0,60),compra:FE.test(d.compra)?d.compra:'',monto:typeof d.monto==='number'?d.monto:0,total:Math.trunc(+d.total)||0,desde:/^\d{4}-\d\d$/.test(d.desde)?d.desde:'',faltan:Math.min(120,Math.trunc(+d.faltan)||0)});
 const cVale=c=>c.tarjeta&&c.comercio&&c.monto>0&&c.desde&&c.faltan>0;
-const cMeses=c=>Array.from({length:c.faltan},(_,k)=>mover(c.desde,k)).filter(m=>m>=hoy().slice(0,7));
+// Los resúmenes cierran cerca del 21 y vencen en los primeros días del mes siguiente: hasta el 6, el mes anterior sigue pendiente.
+const cPiso=()=>{const h=hoy();return+h.slice(8)<=6?mover(h.slice(0,7),-1):h.slice(0,7)};
+const cMeses=c=>Array.from({length:c.faltan},(_,k)=>mover(c.desde,k)).filter(m=>m>=cPiso());
 function pintarCuo(){
   const l=cuos.map(c=>({...c,ms:cMeses(c)})).filter(c=>c.ms.length),r2=n=>Math.round(n*100)/100,tot=r2(l.reduce((s,c)=>s+c.monto*c.ms.length,0));
-  $('cuR').textContent=l.length?`Faltan pagar ${pesos(tot)} en ${l.length} ${l.length===1?'compra':'compras'}. No está sumado a los gastos.`:'No hay cuotas pendientes cargadas.';
+  $('cuR').textContent=l.length?`Faltan pagar ${pesos(tot)} en ${l.length} ${l.length===1?'compra':'compras'}. Se descuentan solas cada mes y no se suman a los gastos.`:'No hay cuotas pendientes cargadas.';
   const tj=[...new Set(l.map(c=>c.tarjeta))].sort(),de=(m,t)=>r2(l.filter(c=>(!t||c.tarjeta===t)&&c.ms.includes(m)).reduce((s,c)=>s+c.monto,0));
   const ms=[...new Set(l.flatMap(c=>c.ms))].sort(),mx=Math.max(1,...ms.map(m=>de(m)));
   const fila=m=>`<div class="cm"><span>${nomMes(m,true)}</span><span><i style="width:${de(m)/mx*100}%"></i></span><b>${pesos(de(m))}</b>${tj.length>1?`<small>${tj.filter(t=>de(m,t)).map(t=>esc(t)+' '+pesos(de(m,t))).join(' · ')}</small>`:''}</div>`;
@@ -722,6 +724,86 @@ $('cuL').onclick=e=>{
   const b=e.target.closest('[data-cb]');if(!b||!db)return;const c=cuos.find(x=>x.id===b.dataset.cb);if(!c)return;const{id,...d}=c;
   cuos=cuos.filter(x=>x.id!==id);pintarCuo();
   db.doc('cuotas/'+id).delete().then(()=>toast('Cuotas de '+c.comercio+' quitadas.',()=>{cuos=[...cuos.filter(x=>x.id!==id),c];pintarCuo();db.doc('cuotas/'+id).set(d).catch(x=>toast(fallo(x)))}),x=>{cuos=[...cuos,c];pintarCuo();toast(fallo(x))});
+};
+// Resumen nuevo en PDF (Visa y Mastercard del Banco Nación): se lee en el teléfono o la compu, no se sube a ningún lado.
+const MESN={ene:1,feb:2,mar:3,abr:4,may:5,jun:6,jul:7,ago:8,sep:9,set:9,oct:10,nov:11,dic:12};
+const PLATA='-?[\\d.]*\\d,\\d\\d';
+const fRes=(d,m,a)=>{const n=MESN[norm(m).slice(0,3)];return n?'20'+a+'-'+p2(n)+'-'+p2(d):''};
+async function lineasPdf(f){
+  if(!window.pdfjsLib)await cargaJs('vendor/pdf/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdf/pdf.worker.min.js';
+  const doc=await pdfjsLib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise,L=[];
+  for(let n=1;n<=Math.min(doc.numPages,15);n++){
+    const tc=await(await doc.getPage(n)).getTextContent(),fs=[];
+    for(const it of tc.items.filter(i=>i.str.trim()).sort((a,b)=>b.transform[5]-a.transform[5])){const u=fs.at(-1);if(u&&Math.abs(u.y-it.transform[5])<3)u.v.push(it);else fs.push({y:it.transform[5],v:[it]})}
+    for(const x of fs)L.push(x.v.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str).join(' ').replace(/\s+/g,' ').trim());
+  }
+  return L;
+}
+const cNombre=s=>{s=s.replace(/^(MERPAGO|MODOQRI|MOD|MEP)\*/i,'').trim();return/^tienda ?bna$/i.test(s)?'Tienda BNA':s.toLowerCase().replace(/(^|\s)\S/g,c=>c.toUpperCase())};
+function leerResumen(L){
+  const T=L.join('\n'),it=[];
+  for(const l of L){
+    let m=l.match(new RegExp('(\\d\\d)-([A-Za-z]{3})-(\\d\\d) (.+?) (\\d\\d)/(\\d\\d) (\\d{4,6}) ('+PLATA+')'));
+    if(m){it.push({p:'master',compra:fRes(m[1],m[2],m[3]),n:m[4],k:+m[5],total:+m[6],cup:m[7],monto:montoDe(m[8])});continue}
+    m=l.match(new RegExp('(\\d\\d)\\.(\\d\\d)\\.(\\d\\d) (\\d{6}) (.+?) C\\. ?(\\d\\d)/(\\d\\d) ('+PLATA+')'));
+    if(m)it.push({p:'visa',compra:'20'+m[3]+'-'+m[2]+'-'+m[1],n:m[5],k:+m[6],total:+m[7],cup:m[4],monto:montoDe(m[8])});
+  }
+  const fecha=re=>{const m=T.match(new RegExp(re+'[^\\d]{0,14}(\\d\\d)[- ]([A-Za-z]{3})[a-z]*[- ](\\d\\d)','i'));return m?fRes(m[1],m[2],m[3]):''},plata=re=>{const m=T.match(new RegExp(re+'[ :$]{0,8}('+PLATA+')','i'));return m?montoDe(m[1]):NaN};
+  const esM=/estado de cuenta al/i.test(T),esV=/cierre actual/i.test(T);
+  if(esM===esV)return null;
+  const p=esM?'master':'visa',r={p,tarjeta:(esM?'Mastercard':'Visa')+' Banco Nación'};
+  if(!/30-50001091-2/.test(T))return null;
+  if(esM)Object.assign(r,{cierre:fecha('estado de cuenta al'),vence:fecha('vencimiento actual'),saldo:plata('saldo actual'),minimo:plata('pago m[ií]nimo')});
+  else{const m=T.slice(T.search(/cierre actual/i)+13).match(new RegExp('(\\d\\d) ([A-Za-z]{3}) (\\d\\d) ('+PLATA+') '+PLATA+' ('+PLATA+')'));
+    Object.assign(r,{cierre:fecha('cierre actual'),vence:m?fRes(m[1],m[2],m[3]):'',saldo:m?montoDe(m[4]):NaN,minimo:m?montoDe(m[5]):NaN})}
+  r.proxCierre=fecha('pr[oó]ximo cierre');r.proxVence=fecha('pr[oó]ximo (?:vencimiento|vto\\.?)');
+  if(!r.cierre||!r.vence||!(r.saldo>=0||r.saldo<0))return null;
+  // Lo que el banco informa por mes, para controlar la lectura.
+  r.banco=[];const i=L.findIndex(l=>/cuotas a vencer/i.test(l));
+  if(i>=0){let ms=[];for(let j=i;j<Math.min(L.length,i+5);j++){
+    const a=[...L[j].matchAll(/\b(ene|feb|mar|abr|may|jun|jul|ago|sep|set|oct|nov|dic)[a-z]*[-\/](\d\d)\b/gi)].map(x=>fRes('01',x[1],x[2]).slice(0,7));
+    if(a.length){ms=a;continue}
+    const v=L[j].match(new RegExp(PLATA,'g'));if(ms.length&&v&&v.length>=ms.length){r.banco=ms.map((m,k)=>[m,montoDe(v[k])]);break}}}
+  r.desde=mover(r.cierre.slice(0,7),1);
+  const ya=new Set();
+  r.cuotas=it.filter(x=>x.p===p&&x.k<x.total&&x.monto>0&&x.compra).map(x=>{let id=p+'-'+x.cup;if(ya.has(id))id+='-'+x.compra;ya.add(id);const v=cuos.find(c=>c.id===id&&c.monto===x.monto);
+    return{id,...cLimpio({tarjeta:r.tarjeta,comercio:v?.comercio||cNombre(x.n),compra:x.compra,monto:x.monto,total:x.total,desde:r.desde,faltan:x.total-x.k})}}).filter(cVale);
+  r.dif=r.banco.map(([m,b])=>[m,b,Math.round(r.cuotas.filter(c=>Array.from({length:c.faltan},(_,k)=>mover(c.desde,k)).includes(m)).reduce((s,c)=>s+c.monto,0)*100)/100]).filter(([,b,n])=>Math.abs(b-n)>1);
+  return r;
+}
+let resN=null;
+const cuMal=t=>{$('cuMal').textContent=t;$('cuMal').hidden=!t};
+function pintarResN(){
+  $('cuImp').hidden=!resN;if(!resN)return;const r=resN,t=l=>Math.round(l.reduce((s,c)=>s+c.monto*c.faltan,0)*100)/100;
+  const viejas=cuos.filter(c=>c.tarjeta===r.tarjeta),nuevas=r.cuotas.filter(c=>!viejas.some(v=>v.id===c.id)),fuera=viejas.filter(v=>!r.cuotas.some(c=>c.id===v.id));
+  const fl=f=>dia(f).toLocaleDateString('es-AR',{day:'numeric',month:'long'});
+  $('cuImp').innerHTML=`<b>${esc(r.tarjeta)}, resumen de ${nomMes(r.cierre.slice(0,7))}</b><ul><li>Vence el ${fl(r.vence)}: ${pesos(r.saldo)}${r.minimo>0?`, mínimo ${pesos(r.minimo)}`:''}</li><li>Quedan ${pesos(t(r.cuotas))} en ${r.cuotas.length} ${r.cuotas.length===1?'compra':'compras'} en cuotas</li>${nuevas.length?`<li>Nuevas: ${nuevas.map(c=>esc(c.comercio)).join(', ')}</li>`:''}${fuera.length?`<li>Se quitan porque ya no figuran: ${fuera.map(c=>esc(c.comercio)).join(', ')}</li>`:''}</ul>${r.dif.map(([m,b,n])=>`<p class="mal">En ${nomMes(m)} el banco informa ${pesos(b)} en cuotas y en el detalle sumé ${pesos(n)}. Revisalo.</p>`).join('')}${!r.banco.length?'<p class="mal">No encontré el total de cuotas por mes del banco, así que no pude controlar la suma. Revisala antes de cargar.</p>':''}<div class="fila"><button type="button" class="ok" data-rn="si">Reemplazar el resumen anterior</button><button type="button" data-rn="no">Cancelar</button></div>`;
+}
+$('cuF').onchange=async()=>{
+  const f=$('cuF').files[0];$('cuF').value='';if(!f)return;resN=null;pintarResN();cuMal('');
+  if(!db){cuMal('Todavía no hay conexión. Probá de nuevo en unos segundos.');return}
+  $('cuImp').hidden=false;$('cuImp').textContent='Leyendo el resumen…';
+  let r=null,e='No pude leer este resumen. Por ahora funciona con el PDF original de Visa y Mastercard del Banco Nación.';
+  try{r=leerResumen(await lineasPdf(f))}catch(x){if(x?.name==='PasswordException')e='El PDF tiene contraseña. Guardá una copia sin clave y probá de nuevo.'}
+  const u=r&&cuos.filter(c=>c.tarjeta===r.tarjeta).map(c=>c.desde).sort().at(-1);
+  if(r&&u&&r.desde<u){e='Este resumen es anterior al que ya está cargado. No cambié nada.';r=null}
+  resN=r;pintarResN();if(!r)cuMal(e);
+};
+$('cuImp').onclick=async e=>{
+  const b=e.target.closest('[data-rn]');if(!b||!resN)return;if(b.dataset.rn==='no'){resN=null;pintarResN();return}
+  b.disabled=true;const r=resN,vid=m=>'nacion-'+r.p+'-'+m,fuera=cuos.filter(c=>c.tarjeta===r.tarjeta&&!r.cuotas.some(x=>x.id===c.id));
+  const poner=async(id,d)=>{const y=vens.find(v=>v.id===id),x={...vLimpio(d),pagado:!!y?.pagado,pagadoEl:y?.pagadoEl||'',creado:y?.creado||new Date().toISOString()};await db.doc('vencimientos/'+id).set(x);vens=[...vens.filter(v=>v.id!==id),{id,...x}]};
+  try{
+    await poner(vid(r.cierre.slice(0,7)),{concepto:r.tarjeta,vence:r.vence,monto:r.saldo,detalle:(r.minimo>0?'Pago mínimo '+pesos(r.minimo)+' · ':'')+'Resumen de '+nomMes(r.cierre.slice(0,7))});
+    if(r.proxVence&&r.proxCierre&&!vens.some(v=>v.id===vid(r.proxCierre.slice(0,7))&&v.monto)){
+      const m=r.proxCierre.slice(0,7),q=Math.round(r.cuotas.filter(c=>c.desde<=m&&mover(c.desde,c.faltan-1)>=m).reduce((s,c)=>s+c.monto,0)*100)/100;
+      await poner(vid(m),{concepto:r.tarjeta,vence:r.proxVence,monto:null,detalle:`Resumen de ${nomMes(m)}, cierra el ${+r.proxCierre.slice(8)}. Solo en cuotas: ${pesos(q)}`});
+    }
+    await Promise.all(r.cuotas.map(({id,...d})=>db.doc('cuotas/'+id).set(d)));
+    await Promise.all(fuera.map(c=>db.doc('cuotas/'+c.id).delete()));
+    cuos=[...cuos.filter(c=>c.tarjeta!==r.tarjeta),...r.cuotas];resN=null;pintarResN();pintarCuo();pintarVen();toast('Resumen cargado. Cuotas y vencimientos al día.');
+  }catch(x){b.disabled=false;toast(fallo(x))}
 };
 leerCarga();addEventListener('hashchange',leerCarga);
 $('vImp').onclick=async e=>{
