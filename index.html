@@ -222,7 +222,7 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 <div class="lado"><section id="ing"><h2 id="ingT" data-n="4">Ingresos</h2><div id="ings"></div></section>
 <section id="res"><h2 id="resT" data-n="5">Resúmenes de tarjeta</h2><p class="vacio" id="resAyuda">Subí el PDF o las fotos del resumen que cierra en este período.</p>
 <div id="resL"></div>
-<div class="fila"><label class="subir" for="resF">Adjuntar resumen</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
+<div class="fila"><label class="subir" for="resG">Elegir fotos</label><input id="resG" type="file" accept="image/*" multiple hidden><label class="subir" for="resF">Adjuntar PDF u otro archivo</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
 <p class="mal" id="resMal" role="alert" hidden></p></section>
 <section id="imp"><h2 data-n="6">Importar pagos</h2>
 <details id="impD"><summary>Traer pagos de Mercado Pago, MODO o del banco</summary>
@@ -597,7 +597,7 @@ async function cargarRes(){
   $('resAyuda').hidden=l.length>0;
   $('resL').innerHTML=l.map(x=>{const n=x.name.replace(/^\d+-/,'');return `<div class="arch"><span>${esc(n)}<small>${x.metadata?.size?Math.max(1,Math.round(x.metadata.size/1024))+' KB':''}</small></span><span><button type="button" data-ver="${esc(x.name)}">Abrir</button><button type="button" data-del="${esc(x.name)}">Borrar</button></span></div>`}).join('');
 }
-$('resF').onchange=async e=>{
+$('resG').onchange=$('resF').onchange=async e=>{
   const fs=[...e.target.files];e.target.value='';resMal('');
   if(!sb||!db)return;
   const m=mes;let fallo=[];
