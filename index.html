@@ -158,7 +158,20 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 #venc .vm{text-align:right;flex:none}#venc .vm b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-bottom:4px}
 #venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#cuImp ul{margin:8px 0;padding-left:20px}#vImp,#cuImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok),#cuImp .fila button:not(.ok){background:var(--bg)}
 @media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
-@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:40px 64px;align-items:start}#graficas{grid-column:2;grid-row:1/3}}
+/* Títulos numerados y centrados, una sección debajo de la otra */
+h2[data-n],h4[data-n]{text-align:center;text-wrap:balance}
+h2[data-n]::before{content:attr(data-n) ". "}h4[data-n]::before{content:attr(data-n) " ";color:var(--soft)}
+#venc,#cuo{padding-top:36px}#cuo{margin-top:36px}
+#cuo>h2,.lado section>h2,main>section>h2,#titulo{padding-top:32px;border-top:3px solid var(--sol)}#cuo{padding-top:0}
+main{padding-top:40px;gap:40px}.lado{display:grid;gap:40px;align-content:start}
+section>.vacio,section>h2+p,#cuM>.vacio,#aviso{text-align:center;text-wrap:balance}
+section>.fila,#vPagD summary,#cuM summary,#cuL summary,#imp>details>summary,#gm summary,.ley:not(.cab),.lee,#filtro{justify-content:center;text-align:center}
+#venc>.fila,#cuo>.fila{margin-top:14px}#venc form{margin-inline:auto}#graficas h2{margin:0}
+summary{list-style:none}summary::-webkit-details-marker{display:none}
+header .top{flex-direction:column;justify-content:center}header .total,header .etq,#resu,.per{text-align:center}header nav{justify-content:center;gap:0 18px;margin-bottom:0}#salir{display:block;margin:10px auto 0}#perP{text-align:left}
+#vAl{text-align:center;border-left:0;border-top:6px solid #cf2a2d;max-width:640px;margin-inline:auto}
+@media(max-width:600px){.mov{flex-wrap:wrap;gap:6px 8px;padding:8px 0}.mov .d{flex:1 0 100%;flex-wrap:nowrap}.mov .r{flex:1;width:auto;font-size:15px}.mov .tk{flex:none;width:96px}header nav{display:grid;grid-template-columns:1fr 1fr;justify-items:start;gap:0 12px}header nav a{min-height:44px}}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px;align-items:start}#graficas,#lista{grid-column:1/-1}#graficas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px}#graficas>h2,#gd{grid-column:1/-1}}
 </style></head><body class="sin">
 <header><div class="w">
 <div class="top"><h1>GASTOS EMMA y MAQUI</h1>
@@ -174,10 +187,10 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <div class="barra" id="barra" aria-hidden="true"></div>
 <p id="resu"></p>
 <div class="partes" id="partes"></div>
-<nav aria-label="Secciones"><a href="#venc">Vencimientos</a><a href="#cuo">Cuotas</a><a href="#cargar">Cargar</a><a href="#graficas">Gráficas</a><a href="#lista">Movimientos</a></nav>
+<nav aria-label="Secciones"><a href="#venc">1. Vencimientos</a><a href="#cuo">2. Cuotas</a><a href="#cargar">3. Cargar</a><a href="#ing">4. Ingresos</a><a href="#res">5. Resúmenes</a><a href="#imp">6. Importar</a><a href="#graficas">7. Gráficas</a><a href="#lista">8. Movimientos</a></nav>
 <button type="button" id="salir">Salir</button>
 </div></header>
-<section id="venc" class="w"><h2>Vencimientos</h2><p class="vacio" id="vRes">Cargando…</p>
+<section id="venc" class="w"><h2 data-n="1">Vencimientos</h2><p class="vacio" id="vRes">Cargando…</p>
 <div id="vImp" hidden></div>
 <ul id="vPend"></ul>
 <div class="fila"><button type="button" id="vMas">Agregar vencimiento</button></div>
@@ -189,11 +202,11 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <p class="mal" id="vMal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="vOk">Guardar vencimiento</button><button type="button" id="vNo">Cancelar</button><button type="button" id="vBor" hidden>Borrar</button></div></form>
 <details id="vPagD" hidden><summary id="vPagS"></summary><ul id="vPag"></ul></details></section>
-<section id="cuo" class="w"><h2>Cuotas de tarjetas</h2><p class="vacio" id="cuR">Cargando…</p><div class="fila"><label class="subir" for="cuF">Cargar el resumen nuevo (PDF)</label><input id="cuF" type="file" accept="application/pdf" hidden></div><p class="mal" id="cuMal" role="alert" hidden></p><div id="cuImp" hidden></div><div id="cuG"><div id="cuM"></div><div id="cuL"></div></div></section>
+<section id="cuo" class="w"><h2 data-n="2">Cuotas de tarjetas</h2><p class="vacio" id="cuR">Cargando…</p><div class="fila"><label class="subir" for="cuF">Cargar el resumen nuevo (PDF)</label><input id="cuF" type="file" accept="application/pdf" hidden></div><p class="mal" id="cuMal" role="alert" hidden></p><div id="cuImp" hidden></div><div id="cuG"><div id="cuM"></div><div id="cuL"></div></div></section>
 <main class="w">
 <div id="cargar"><p class="aviso" id="aviso" role="status">Cargando los gastos…</p>
 <form id="form" novalidate>
-<h2 id="titulo">Cargar un gasto</h2>
+<h2 id="titulo" data-n="3">Cargar un gasto</h2>
 <div class="dos" id="tipo" role="group" aria-label="Qué querés cargar"></div>
 <div><label for="monto">Monto</label><div class="monto">$<input id="monto" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
 <fieldset><legend id="lq">Quién pagó</legend><div class="dos" id="quien"></div></fieldset>
@@ -204,13 +217,13 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <p class="mal" id="mal" role="alert" hidden></p>
 <div class="fila"><button class="ok" id="ok">Guardar gasto</button><button type="button" id="cancelar" hidden>Cancelar</button><button type="button" id="borrar" hidden>Borrar</button></div>
 </form>
-<section id="ing"><h2 id="ingT">Ingresos</h2><div id="ings"></div></section></div>
-<input id="tkF" type="file" accept="image/*" hidden><input id="tkFC" type="file" accept="image/*" capture="environment" hidden>
-<section id="res"><h2 id="resT">Resúmenes de tarjeta</h2><p class="vacio" id="resAyuda">Subí el PDF o la foto del resumen de este mes.</p>
+</div>
+<div class="lado"><section id="ing"><h2 id="ingT" data-n="4">Ingresos</h2><div id="ings"></div></section>
+<section id="res"><h2 id="resT" data-n="5">Resúmenes de tarjeta</h2><p class="vacio" id="resAyuda">Subí el PDF o la foto del resumen de este mes.</p>
 <div id="resL"></div>
 <div class="fila"><label class="subir" for="resF">Adjuntar resumen</label><input id="resF" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" multiple hidden></div>
 <p class="mal" id="resMal" role="alert" hidden></p></section>
-<section id="imp"><h2>Importar pagos</h2>
+<section id="imp"><h2 data-n="6">Importar pagos</h2>
 <details id="impD"><summary>Traer pagos de Mercado Pago, MODO o del banco</summary>
 <p class="vacio">Descargá el archivo CSV de tus movimientos y subilo acá. Revisás la lista antes de guardar, y lo que ya cargaste no se repite.</p>
 <div class="fila"><label class="subir" for="impF">Elegir archivo CSV</label><input id="impF" type="file" accept=".csv,text/csv,text/plain" hidden></div>
@@ -223,13 +236,15 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 <p class="mal" id="impMal" role="alert" hidden></p>
 <div class="fila"><button type="button" class="ok" id="impOk">Importar</button><button type="button" id="impNo">Cancelar</button></div>
 </div></details></section>
-<section id="graficas"><h2>Gráficas</h2>
-<div><h4>Gasto por rubro, uno contra otro</h4><div class="ley cab"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div id="resumen"></div></div>
-<div id="gm"><h4>Últimos seis meses</h4><div class="ley"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div class="cols" id="cols"></div><p class="lee" id="leeMes"></p>
+</div>
+<input id="tkF" type="file" accept="image/*" hidden><input id="tkFC" type="file" accept="image/*" capture="environment" hidden>
+<section id="graficas"><h2 data-n="7">Gráficas</h2>
+<div><h4 data-n="7.1">Gasto por rubro, uno contra otro</h4><div class="ley cab"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div id="resumen"></div></div>
+<div id="gm"><h4 data-n="7.2">Últimos seis meses</h4><div class="ley"><span style="--c:var(--fe)">Emmanuel</span><span style="--c:var(--fm)">Macarena</span></div><div class="cols" id="cols"></div><p class="lee" id="leeMes"></p>
 <details><summary>Ver los meses en una tabla</summary><table><thead><tr><th>Mes</th><th>Emmanuel</th><th>Macarena</th><th>Total</th></tr></thead><tbody id="tabla"></tbody></table></details></div>
-<div id="gd"><h4>Lo que lleva gastado cada uno, día a día</h4><div class="ley" id="leyLinea"></div><svg id="linea" role="img"></svg><p class="lee" id="leeDia"></p></div>
+<div id="gd"><h4 data-n="7.3">Lo que lleva gastado cada uno, día a día</h4><div class="ley" id="leyLinea"></div><svg id="linea" role="img"></svg><p class="lee" id="leeDia"></p></div>
 </section>
-<section id="lista"><h2>Movimientos</h2>
+<section id="lista"><h2 data-n="8">Movimientos</h2>
 <div class="busca"><input class="txt" id="buscar" type="search" placeholder="Buscar por nota o rubro" aria-label="Buscar movimientos"><div class="chips" id="filtro"></div></div>
 <div id="movs"></div></section>
 </main>
@@ -715,10 +730,10 @@ function pintarCuo(){
   $('cuR').textContent=l.length?`Faltan pagar ${pesos(tot)} en ${l.length} ${l.length===1?'compra':'compras'}. Se descuentan solas cada mes y no se suman a los gastos.`:'No hay cuotas pendientes cargadas.';
   const tj=[...new Set(l.map(c=>c.tarjeta))].sort(),de=(m,t)=>r2(l.filter(c=>(!t||c.tarjeta===t)&&c.ms.includes(m)).reduce((s,c)=>s+c.monto,0));
   const ms=[...new Set(l.flatMap(c=>c.ms))].sort(),mx=Math.max(1,...ms.map(m=>de(m)));
-  const fila=m=>`<div class="cm"><span>${nomMes(m,true)}</span><span><i style="width:${de(m)/mx*100}%"></i></span><b>${pesos(de(m))}</b>${tj.length>1?`<small>${tj.filter(t=>de(m,t)).map(t=>esc(t)+' '+pesos(de(m,t))).join(' · ')}</small>`:''}</div>`;
+  const fila=m=>`<div class="cm"><span>${nomMes(m,true)}</span><span><i style="width:${de(m)/mx*100}%"></i></span><b>${pesos(de(m))}</b>${tj.length>1?`<small>${tj.filter(t=>de(m,t)).map(t=>esc(t.replace(/ Banco Nación$/,''))+' '+pesos(de(m,t))).join(' · ')}</small>`:''}</div>`;
   const ab=$('cuM').querySelector('details')?.open,abL=new Set([...$('cuL').querySelectorAll('details[open]')].map(d=>d.dataset.t));
-  $('cuM').innerHTML=ms.length?`<h4>Por mes de resumen</h4>${ms.slice(0,6).map(fila).join('')}${ms.length>6?`<details${ab?' open':''}><summary>Ver ${ms.length-6} ${ms.length===7?'mes':'meses'} más</summary>${ms.slice(6).map(fila).join('')}</details>`:''}<p class="vacio">El mes es el del cierre del resumen. Se paga en el vencimiento que sigue a ese cierre.</p>`:'';
-  $('cuL').innerHTML=tj.map(t=>{const x=l.filter(c=>c.tarjeta===t).sort((a,b)=>b.monto*b.ms.length-a.monto*a.ms.length);return `<h4>${esc(t)}: ${pesos(r2(x.reduce((s,c)=>s+c.monto*c.ms.length,0)))}</h4><details data-t="${esc(t)}"${abL.has(t)?' open':''}><summary>Ver ${x.length===1?'la compra':`las ${x.length} compras`}</summary>${x.map(c=>`<div class="cc"><span>${esc(c.comercio)}<small>${c.ms.length===1?'Falta 1 cuota':`Faltan ${c.ms.length} cuotas`}${c.total?' de '+c.total:''} · hasta ${nomMes(c.ms.at(-1))} ${c.ms.at(-1).slice(0,4)}</small></span><b>${pesos(c.monto)}</b><button type="button" data-cb="${esc(c.id)}" aria-label="Quitar las cuotas de ${esc(c.comercio)}">Quitar</button></div>`).join('')}</details>`}).join('');
+  $('cuM').innerHTML=ms.length?`<h4 data-n="2.1">Por mes de resumen</h4>${ms.slice(0,6).map(fila).join('')}${ms.length>6?`<details${ab?' open':''}><summary>Ver ${ms.length-6} ${ms.length===7?'mes':'meses'} más</summary>${ms.slice(6).map(fila).join('')}</details>`:''}<p class="vacio">El mes es el del cierre del resumen. Se paga en el vencimiento que sigue a ese cierre.</p>`:'';
+  $('cuL').innerHTML=tj.map((t,k)=>{const x=l.filter(c=>c.tarjeta===t).sort((a,b)=>b.monto*b.ms.length-a.monto*a.ms.length);return `<h4 data-n="2.${k+2}">${esc(t)}: ${pesos(r2(x.reduce((s,c)=>s+c.monto*c.ms.length,0)))}</h4><details data-t="${esc(t)}"${abL.has(t)?' open':''}><summary>Ver ${x.length===1?'la compra':`las ${x.length} compras`}</summary>${x.map(c=>`<div class="cc"><span>${esc(c.comercio)}<small>${c.ms.length===1?'Falta 1 cuota':`Faltan ${c.ms.length} cuotas`}${c.total?' de '+c.total:''} · hasta ${nomMes(c.ms.at(-1))} ${c.ms.at(-1).slice(0,4)}</small></span><b>${pesos(c.monto)}</b><button type="button" data-cb="${esc(c.id)}" aria-label="Quitar las cuotas de ${esc(c.comercio)}">Quitar</button></div>`).join('')}</details>`}).join('');
 }
 $('cuL').onclick=e=>{
   const b=e.target.closest('[data-cb]');if(!b||!db)return;const c=cuos.find(x=>x.id===b.dataset.cb);if(!c)return;const{id,...d}=c;
