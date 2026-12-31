@@ -215,7 +215,7 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 <h2 id="titulo" data-n="3">Cargar un gasto</h2>
 <div class="dos" id="tipo" role="group" aria-label="Qué querés cargar"></div>
 <div><label for="monto" id="lmonto">Monto</label><div class="monto">$<input id="monto" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
-<fieldset><legend id="lq">Quién pagó</legend><div class="dos" id="quien"></div></fieldset>
+<fieldset id="fq"><legend id="lq">Quién pagó</legend><div class="dos" id="quien"></div></fieldset>
 <fieldset id="frub"><legend>Rubro</legend><div class="chips" id="cats"></div><input class="txt corto" id="nueva" maxlength="30" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo" hidden></fieldset>
 <div id="vac" hidden>
 <div class="vac3" role="status"><span>Pesos chilenos<strong id="vacC">$0</strong></span><span>Pesos argentinos<strong id="vacA">$0</strong></span><span>Dólares (US$)<strong id="vacU">0,00</strong></span></div>
@@ -337,7 +337,9 @@ function pintarForm(){
   $('nueva').hidden=cat!=='+';$('fecha').hidden=cuando!=='otra';
   const ei=tipo==='ingreso';
   $('tipo').hidden=!!edit;$('tipo').innerHTML=[['gasto','Gasto'],['ingreso','Ingreso']].map(([v,t])=>boton(v,t,tipo===v)).join('');
-  $('lq').textContent=ei?'Quién cobró':'Quién pagó';$('frub').hidden=ei;$('ftk').hidden=ei;$('tkNom').textContent=tkPend?(tkPend.type==='application/pdf'?'Comprobante PDF listo: ':'Foto lista: ')+tkPend.name+(leidoDe===tkPend?'. Leí el monto del comprobante: revisalo antes de guardar.':''):edit?.ticket?'Este gasto ya tiene una foto. Si elegís otra, la reemplaza.':'';$('tkQuitar').hidden=!tkPend;
+  // En Vacaciones en Chile la elección de la persona va pegada al rubro, debajo.
+  const vc=!ei&&esVac(cat);if(vc!==($('frub').nextElementSibling===$('fq')))vc?$('frub').after($('fq')):$('frub').before($('fq'));
+  $('lq').textContent=ei?'Quién cobró':vc?'A quién se lo cargás':'Quién pagó';$('frub').hidden=ei;$('ftk').hidden=ei;$('tkNom').textContent=tkPend?(tkPend.type==='application/pdf'?'Comprobante PDF listo: ':'Foto lista: ')+tkPend.name+(leidoDe===tkPend?'. Leí el monto del comprobante: revisalo antes de guardar.':''):edit?.ticket?'Este gasto ya tiene una foto. Si elegís otra, la reemplaza.':'';$('tkQuitar').hidden=!tkPend;
   $('nota').placeholder=ei?'Por ejemplo: sueldo de diciembre':'Por ejemplo: compra del mes';
   $('titulo').textContent=(edit?'Corregir ':'Cargar un ')+(ei?'ingreso':'gasto');
   $('ok').textContent=ocupado?'Guardando…':edit?'Guardar cambios':ei?'Guardar ingreso':'Guardar gasto';$('ok').disabled=ocupado;
@@ -595,7 +597,7 @@ $('form').onsubmit=async e=>{
   // Escribió el nombre de este rubro en "Otro rubro": se lo elige y se muestra la conversión antes de guardar.
   if(tipo==='gasto'&&cat==='+'&&esVac(c)){elegirRubro(c);pintarForm();if(enClp()){mal('Ese rubro va en pesos chilenos. Revisá el monto y volvé a guardar.');$('monto').focus();return}}
   const chi=enClp(),tc=chi?vacTc():null,clp=monto;
-  const falta=!(monto>0)?['Escribí un monto, por ejemplo 12.500.','monto']:!quien?[tipo==='ingreso'?'Elegí quién cobró.':'Elegí quién pagó.']:tipo==='gasto'&&cat==='+'&&!c?['Escribí el nombre del rubro.','nueva']:!/^\d{4}-\d\d-\d\d$/.test(fecha)?['Elegí la fecha.','fecha']:chi&&!(tc.clp>0&&tc.ars>0)?['Completá las dos cotizaciones con un número mayor que cero.',tc.clp>0?'vacTA':'vacTC']:chi&&!(aArs(clp,tc)>0)?['Ese monto es muy chico: no llega a un peso argentino.','monto']:null;
+  const falta=!(monto>0)?['Escribí un monto, por ejemplo 12.500.','monto']:!quien?[tipo==='ingreso'?'Elegí quién cobró.':esVac(cat)?'Elegí a quién se lo cargás: Emmanuel o Macarena.':'Elegí quién pagó.']:tipo==='gasto'&&cat==='+'&&!c?['Escribí el nombre del rubro.','nueva']:!/^\d{4}-\d\d-\d\d$/.test(fecha)?['Elegí la fecha.','fecha']:chi&&!(tc.clp>0&&tc.ars>0)?['Completá las dos cotizaciones con un número mayor que cero.',tc.clp>0?'vacTA':'vacTC']:chi&&!(aArs(clp,tc)>0)?['Ese monto es muy chico: no llega a un peso argentino.','monto']:null;
   if(!falta&&chi)monto=aArs(clp,tc);
   if(falta){mal(falta[0]);if(falta[1])$(falta[1]).focus();return}
   if(!db){mal('Todavía no hay conexión. Esperá unos segundos y probá de nuevo.');return}
