@@ -33,6 +33,15 @@ El saldo es mensual: ingresos del mes menos gastos del mes. No se arrastra al me
 
 Los cambios de uno aparecen en el otro al instante (y la pantalla se refresca sola cada 30 segundos por las dudas).
 
+## Sin internet
+
+- `sw.js` guarda la app en el dispositivo. La primera vez hay que abrirla con internet y entrar; después abre aunque no haya señal, sin volver a pedir la contraseña.
+- Los datos se copian en el dispositivo (IndexedDB `gastos-local`: `docs` es la copia, `cola` los cambios sin subir). Gastos, ingresos, vencimientos, correcciones, borrados y fotos de tickets se anotan ahí y suben solos cuando hay conexión y la app está abierta.
+- Cada carga tiene su id desde el principio, así que reintentar no duplica. Si los dos corrigen lo mismo, queda lo último que se subió.
+- Necesitan internet: entrar por primera vez, ver tickets ya subidos, los resúmenes de tarjeta y actualizar la cotización.
+- "Salir" borra la copia del dispositivo. Si hay algo sin subir, avisa antes.
+- Si se cambia un archivo de `vendor/`, subir el número de `APP` en `sw.js`.
+
 ## Límites a tener en cuenta
 
 - Los gastos que ya cargaste en la versión de Claude no se pasan solos a esta. Si hay datos, se pueden migrar.

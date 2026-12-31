@@ -177,7 +177,11 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 #vAl{text-align:center;border-left:0;border-top:6px solid #cf2a2d;max-width:640px;margin-inline:auto}
 @media(max-width:600px){.mov{flex-wrap:wrap;gap:6px 8px;padding:8px 0}.mov .d{flex:1 0 100%;flex-wrap:nowrap}.mov .r{flex:1;width:auto;font-size:15px}.mov .tk{flex:none;width:96px}header nav{display:grid;grid-template-columns:1fr 1fr;justify-items:start;gap:0 12px}header nav a{min-height:44px}}
 @media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px;align-items:start}#graficas,#lista,#conv{grid-column:1/-1}#graficas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px}#graficas>h2,#gd{grid-column:1/-1}}
+#sinc{position:sticky;top:0;z-index:11;background:var(--ink);color:var(--bg);padding:10px max(16px,3vw);display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;text-align:center;font-weight:600;line-height:1.35}
+#sinc button{background:none;text-decoration:underline;padding:0 6px}
+small.pdte{display:block;font-size:14px;font-weight:600;color:var(--soft)}
 </style></head><body class="sin">
+<div id="sinc" role="status" hidden><span></span><button type="button" id="sincR" hidden>Reintentar</button><button type="button" id="sincD" hidden>Descartar</button></div>
 <header><div class="w">
 <div class="top"><h1>GASTOS EMMA y MAQUI</h1>
 <div class="mes"><button id="prev" aria-label="Mes anterior"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M15 4l-8 8 8 8"/></svg></button><span id="mes" aria-live="polite"></span><button id="next" aria-label="Mes siguiente"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M9 4l8 8-8 8"/></svg></button></div></div>
@@ -299,7 +303,7 @@ const iniDe=m=>masDias(finDe(mover(m,-1)),1);
 const finMes=m=>masDias(mover(m,1)+'-01',-1);
 const perDe=f=>{const m=f.slice(0,7);return f>finDe(m)?mover(m,1):m};
 let db=null,mes=perDe(hoy()),gastos=[],ingresos=[],listoIng=false,bajaIng=null,tipo='gasto',propias=[],listo=false,reloj=0,relojT=0;
-let per=null,tkPend=null,arr={emmanuel:0,macarena:0},arrT=0;
+let per=null,tkPend=null,arr={emmanuel:0,macarena:0};
 let quien=P[guardado]?guardado:'',cat='',cuando='hoy',edit=null,fCat='',fQuien='',ocupado=false,abierto='';
 
 const boton=(v,t,on,c)=>`<button type="button" data-v="${esc(v)}" aria-pressed="${on}"${c?` style="--c:${c}"`:''}>${esc(t)}</button>`;
@@ -356,7 +360,7 @@ function pintar(){
   const den=conIng?Math.max(ti,t):t;$('barra').innerHTML=t?IDS.map(i=>`<i class="p${i[0]}" style="width:${de(i)/den*100}%"></i>`).join(''):'';
   $('partes').innerHTML=IDS.map(i=>{const l=g.filter(x=>x.pago===i);return `<div class="par" style="--c:${i[0]==='e'?'#1f4fd8':'#cf2a2d'}"><span>${P[i].n} pagó</span><b>${listo?pesos(de(i)):'…'}</b><small>${listo&&t?Math.round(de(i)/t*100)+'% · ':''}${l.length} ${l.length===1?'gasto':'gastos'}</small>${conIng&&(ip(i)>0||ar(i)!==0)?`<small>${ar(i)!==0?`De antes ${pesos(ar(i))} · `:''}Ingresó ${pesos(ip(i))} · ${Math.round((ar(i)+ip(i)-de(i))*100)/100<0?'debe':'queda'} ${pesos(Math.abs(Math.round((ar(i)+ip(i)-de(i))*100)/100))}</small>`:''}</div>`}).join('');
   $('ingT').textContent=per?'Ingresos del período':'Ingresos de '+nomMes(mes);
-  $('ings').innerHTML=ing.map(x=>`<button type="button" class="ing" data-id="${esc(x.id)}" style="--c:${P[x.quien]?.c}" aria-label="Corregir ${esc(x.nota||'ingreso')}, ${pesos(x.monto)}"><span>${esc(x.nota||'Ingreso')}<small>${esc(P[x.quien]?.n)} · ${dia(x.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short'})}</small></span><b>+${pesos(x.monto)}</b></button>`).join('')||`<p class="vacio">${listoIng?'Todavía no cargaron ingresos '+(per?'en estas fechas':'de '+nomMes(mes))+'. Elegí "Ingreso" arriba para anotar el sueldo.':''}</p>`;
+  $('ings').innerHTML=ing.map(x=>`<button type="button" class="ing" data-id="${esc(x.id)}" style="--c:${P[x.quien]?.c}" aria-label="Corregir ${esc(x.nota||'ingreso')}, ${pesos(x.monto)}"><span>${esc(x.nota||'Ingreso')}<small>${esc(P[x.quien]?.n)} · ${dia(x.fecha).toLocaleDateString('es-AR',{day:'numeric',month:'short'})}</small>${marca('ingresos',x.id)}</span><b>+${pesos(x.monto)}</b></button>`).join('')||`<p class="vacio">${listoIng?'Todavía no cargaron ingresos '+(per?'en estas fechas':'de '+nomMes(mes))+'. Elegí "Ingreso" arriba para anotar el sueldo.':''}</p>`;
   const por={};for(const x of g)(por[x.rubro]??=[]).push(x);
   const cs=Object.entries(por).map(([c,l])=>({c,t:suma(l),l})).sort((a,b)=>b.t-a.t),max=cs[0]?.t||1;
   if(fCat&&!por[fCat])fCat='';
@@ -369,7 +373,7 @@ function pintar(){
   for(const x of v){
     if(x.fecha!==f){f=x.fecha;const s=dia(f).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});h+=`<h3><span>${f===hoy()?'Hoy':f===hoy(-1)?'Ayer':s[0].toUpperCase()+s.slice(1)}</span><span>${pesos(suma(v.filter(y=>y.fecha===f)))}</span></h3>`}
     const sin=x.rubro===SIN;
-    h+=`<div class="fil" style="--c:${P[x.pago]?.c}"><div class="mov"><button type="button" class="d" data-id="${esc(x.id)}" aria-label="Corregir ${esc(x.nota||x.rubro)}, ${pesos(x.monto)}"><span>${esc(x.nota||(sin?'Gasto':x.rubro))}<small class="q">${esc(P[x.pago]?.n)}</small>${tieneClp(x)?`<small class="otra">${pesos(x.clp)} chilenos · ${usd(enUsd(x))}</small>`:''}</span><b>${pesos(x.monto)}</b></button><button type="button" class="r${sin?' sin':''}" data-r="${esc(x.id)}" aria-expanded="${abierto===x.id}">${sin?'Elegir rubro':esc(x.rubro)}</button><button type="button" class="tk${x.ticket?' si':''}" data-tk="${esc(x.id)}" aria-label="${x.ticket?'Ver el ticket':'Sacar foto del ticket'}: ${esc(x.nota||x.rubro)}">${x.ticket?'Ticket':'+ Foto'}</button></div>${abierto===x.id?`<div class="chips elegir" role="group" aria-label="Rubro">${rubros().map(c=>`<button type="button" data-pone="${esc(c)}" aria-pressed="${c===x.rubro}">${esc(c)}</button>`).join('')}</div>`:''}</div>`;
+    h+=`<div class="fil" style="--c:${P[x.pago]?.c}"><div class="mov"><button type="button" class="d" data-id="${esc(x.id)}" aria-label="Corregir ${esc(x.nota||x.rubro)}, ${pesos(x.monto)}"><span>${esc(x.nota||(sin?'Gasto':x.rubro))}<small class="q">${esc(P[x.pago]?.n)}</small>${tieneClp(x)?`<small class="otra">${pesos(x.clp)} chilenos · ${usd(enUsd(x))}</small>`:''}${marca('gastos',x.id)}</span><b>${pesos(x.monto)}</b></button><button type="button" class="r${sin?' sin':''}" data-r="${esc(x.id)}" aria-expanded="${abierto===x.id}">${sin?'Elegir rubro':esc(x.rubro)}</button><button type="button" class="tk${x.ticket?' si':''}" data-tk="${esc(x.id)}" aria-label="${x.ticket?'Ver el ticket':'Sacar foto del ticket'}: ${esc(x.nota||x.rubro)}">${x.ticket?'Ticket':'+ Foto'}</button></div>${abierto===x.id?`<div class="chips elegir" role="group" aria-label="Rubro">${rubros().map(c=>`<button type="button" data-pone="${esc(c)}" aria-pressed="${c===x.rubro}">${esc(c)}</button>`).join('')}</div>`:''}</div>`;
   }
   $('movs').innerHTML=h||`<p class="vacio">${!listo?'':g.length?'Ningún movimiento coincide con la búsqueda.':'Todavía no hay gastos '+eti()+'. El primero que carguen aparece acá, para los dos.'}</p>`;
   graficas();
@@ -412,7 +416,7 @@ function linea(m){
 const avisar=t=>{$('aviso').textContent=t;$('aviso').hidden=!t};
 const mal=t=>{$('mal').textContent=t;$('mal').hidden=!t};
 function toast(t,des){const b=$('toast').querySelector('button');$('toast').querySelector('span').textContent=t;b.hidden=!des;b.onclick=()=>{$('toast').hidden=true;des()};$('toast').hidden=false;clearTimeout(relojT);relojT=setTimeout(()=>$('toast').hidden=true,des?9000:4000)}
-const fallo=e=>e?.code==='quota_exceeded'?'No hay más lugar para guardar gastos. Hay que borrar algunos viejos.':e?.code==='invalid_argument'?'No tenés permiso para guardar. Hace falta acceso de Editor.':'No se pudo guardar. Revisá la conexión y probá de nuevo.';
+const fallo=e=>e?.code==='quota_exceeded'?'No queda lugar para guardar. Liberá espacio en el teléfono y probá de nuevo.':e?.code==='invalid_argument'?'No tenés permiso para guardar. Hace falta acceso de Editor.':'No se pudo guardar en este dispositivo. Probá de nuevo.';
 const oidos=new Map(); // mes -> {baja, docs, ok}: una consulta por mes, para no pasar el tope de cada una
 const rango=()=>per||{d:iniDe(mes),h:finDe(mes)};
 const enR=x=>{const r=rango();return x.fecha>=r.d&&x.fecha<=r.h};
@@ -426,14 +430,12 @@ const ventana=()=>per?mesesPer():[-5,-4,-3,-2,-1,0].map(k=>mover(mes,k));
 const fdm=f=>dia(f).toLocaleDateString('es-AR',{day:'numeric',month:'short'}).replace('.','');
 const fcorta=f=>dia(f).toLocaleDateString('es-AR',{day:'numeric',month:'short',year:'numeric'}).replace(/\./g,'');
 const eti=()=>per?'del '+fcorta(per.d)+' al '+fcorta(per.h):'en '+nomMes(mes);
+// Saldo de los meses anteriores, sumado de la copia local (misma cuenta que la función arrastre() de supabase.sql).
 function cargarArr(){
-  clearTimeout(arrT);arrT=setTimeout(async()=>{
-    if(!sb||!db)return;const m=rango().d;
-    const{data,error}=await sb.rpc('arrastre',{desde:m});
-    if(error||m!==rango().d)return;
-    const n={emmanuel:0,macarena:0};for(const r of data||[])if(r.persona in n)n[r.persona]=Math.round(Number(r.saldo)*100)/100;
-    arr=n;pintar();
-  },250)}
+  const m=rango().d,n={emmanuel:0,macarena:0};
+  for(const{c,data:d}of vista().values())if((c==='gastos'||c==='ingresos')&&typeof d.fecha==='string'&&d.fecha<m){const q=c==='ingresos'?d.quien:d.pago;if(q in n)n[q]+=(c==='ingresos'?1:-1)*(Number(d.monto)||0)}
+  for(const q in n)n[q]=Math.round(n[q]*100)/100;arr=n;
+}
 function juntar(){
   const v=ventana();gastos=v.flatMap(m=>oidos.get(m)?.docs||[]);
   const a=oidos.get(ultMes());listo=!!a&&(a.ok||a.docs.length>0);
@@ -462,7 +464,7 @@ function escuchar(){
       juntar();
     },()=>{clearTimeout(reloj);avisar('Se cortó la conexión con los gastos. Volvé a abrir la página.')});
   }
-  if(!v.every(m=>oidos.get(m).ok))reloj=setTimeout(()=>avisar('No se pudo conectar todavía. Sigo intentando; lo que ves puede estar desactualizado.'),10000);
+  if(!v.every(m=>oidos.get(m).ok))reloj=setTimeout(()=>avisar('Todavía no pude bajar los datos a este dispositivo. Hace falta internet la primera vez; sigo intentando.'),10000);
   juntar();
 }
 $('perB').onclick=()=>{const a=$('perP').hidden;$('perP').hidden=!a;$('perB').setAttribute('aria-expanded',a);if(a&&!$('pd').value){const r=rango();$('pd').value=r.d;$('ph').value=!per&&mes===perDe(hoy())?hoy():r.h}};
@@ -535,8 +537,7 @@ $('impF').onchange=async e=>{
   $('impV').hidden=false;if(!impQuien)impQuien=quien;
   const ds=rows.map(r=>fechaDe(r[cols.f])).filter(Boolean).sort();
   if(ds.length){
-    const{data}=await sb.from('docs').select('data').eq('coleccion','gastos').gte('fecha',ds[0]).lte('fecha',ds.at(-1)).limit(1000);
-    imp.viejos=(data||[]).map(x=>({ref:x.data?.ref,fecha:x.data?.fecha,monto:x.data?.monto}));
+    imp.viejos=docsDe('gastos').map(x=>x.data).filter(d=>d.fecha>=ds[0]&&d.fecha<=ds.at(-1)).map(d=>({ref:d.ref,fecha:d.fecha,monto:d.monto}));
   }
   armarImp();
 };
@@ -604,36 +605,221 @@ $('form').onsubmit=async e=>{
   mal('');ocupado=true;pintarForm();
   const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(chi?{clp,tc}:{}),...(edit?.ticket?{ticket:edit.ticket}:{}),...(edit?.ref?{ref:edit.ref,origen:edit.origen}:{})};
   try{
-    const rf=edit?db.doc(col+'/'+edit.id):db.collection(col).doc();let viejo='';
+    const rf=edit?db.doc(col+'/'+edit.id):db.collection(col).doc(),ops=[{t:'set',c:col,id:rf.id,d}];
     if(tipo==='gasto'&&tkPend){
-      try{d.ticket=await subirTicket(rf.id,tkPend);viejo=edit?.ticket||''}
-      catch(x){ocupado=false;pintarForm();mal(x.message==='foto grande'?'La foto pesa más de 10 MB. Sacala de nuevo con menos calidad.':'No se pudo subir la foto. El gasto no se guardó: probá de nuevo.');return}
+      try{ops.push(await prepararFoto(rf.id,tkPend,edit?.ticket))}
+      catch(x){ocupado=false;pintarForm();mal(x.message==='foto grande'?'La foto pesa más de 10 MB. Sacala de nuevo con menos calidad.':'No se pudo leer la foto. El gasto no se guardó: probá de nuevo.');return}
     }
-    await rf.set(d);
-    if(viejo)sb.storage.from('resumenes').remove([viejo]);
+    await encolar(ops);
     if(esNueva&&tipo==='gasto')db.collection('rubros').add({nombre:c}).catch(()=>{});
     if(!edit)recordar('gastos-quien',quien);
-    ocupado=false;toast((edit?'Corregido: ':'Guardado: ')+(tipo==='ingreso'?'ingreso de '+pesos(monto)+'.':(chi?pesos(clp)+' chilenos = ':'')+pesos(monto)+(c?' en '+c+'.':', sin rubro. Podés clasificarlo en la lista.')));limpiar();
+    ocupado=false;toast((edit?'Corregido: ':'Guardado: ')+(tipo==='ingreso'?'ingreso de '+pesos(monto)+'.':(chi?pesos(clp)+' chilenos = ':'')+pesos(monto)+(c?' en '+c+'.':', sin rubro. Podés clasificarlo en la lista.'))+(sinRed()?' Se sube solo cuando haya internet.':''));limpiar();
     const mf=tipo==='ingreso'?fecha.slice(0,7):perDe(fecha);if(per?(fecha<per.d||fecha>per.h):mf!==mes)irA(mf);
   }catch(x){ocupado=false;pintarForm();mal(fallo(x))}
 };
 let sb=null,yo=null;
-const errDb=e=>({code:e?.code==='42501'?'invalid_argument':e?.code==='53100'?'quota_exceeded':'unavailable',message:e?.message||''});
+// ---- Copia local y cola de subida: el panel funciona sin internet ----
+// 'docs' (IndexedDB) es una copia de lo que hay en la base; 'cola' son los cambios hechos acá que todavía no subieron.
+// La pantalla muestra siempre copia + cola. Cada cambio lleva su id definitivo desde que se carga, así que
+// subirlo dos veces (por ejemplo si se corta justo al confirmar) no lo duplica.
+const errDb=e=>({code:e?.code==='42501'?'invalid_argument':e?.code==='53100'||e?.name==='QuotaExceededError'?'quota_exceeded':'unavailable',message:e?.message||''});
+const CLAVE_SES=(()=>{try{return'sb-'+new URL(window.CONFIG.SUPABASE_URL).hostname.split('.')[0]+'-auth-token'}catch{return''}})();
+const sesionGuardada=()=>{try{return JSON.parse(recordar(CLAVE_SES)||'null')?.user||null}catch{return null}};
+const kDe=(c,id)=>c+'/'+id;
+let idb=null,base=new Map(),cola=[],bajado=recordar('sinc-bajado')||'',red=null,lenta=false,subiendo=false,vistaC=null,pend=new Set(),turno=Promise.resolve(),avisoSubida=0;
+const escuchas=new Set();
+const canal='BroadcastChannel'in window?new BroadcastChannel('gastos-sinc'):null;
+const enTurno=fn=>{const p=turno.then(fn);turno=p.catch(()=>{});return p}; // las lecturas y escrituras locales van de a una
+const pedido=r=>new Promise((ok,no)=>{r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const finTx=t=>new Promise((ok,no)=>{t.oncomplete=()=>ok();t.onabort=t.onerror=()=>no(t.error||new Error('idb'))});
+async function releer(){
+  if(!idb)return;
+  await enTurno(async()=>{
+    const t=idb.transaction(['docs','cola']),[d,ks,vs]=await Promise.all([pedido(t.objectStore('docs').getAll()),pedido(t.objectStore('cola').getAllKeys()),pedido(t.objectStore('cola').getAll())]);
+    base=new Map(d.map(x=>[kDe(x.c,x.id),x]));cola=vs.map((o,i)=>({...o,n:ks[i]}));bajado=base.size&&recordar('sinc-bajado')||'';
+  });
+  cambio();
+}
+const abierta=(async()=>{
+  try{
+    const r=indexedDB.open('gastos-local',1);
+    r.onupgradeneeded=()=>{r.result.createObjectStore('docs',{keyPath:['c','id']});r.result.createObjectStore('cola',{autoIncrement:true})};
+    idb=await pedido(r);idb.onversionchange=()=>idb.close();
+    await releer();
+  }catch(_){idb=null;bajado=''}
+})();
+if(canal)canal.onmessage=()=>releer().catch(()=>{});
+const esFoto=o=>o.t==='foto'||o.t==='quitar';
+function vista(){
+  if(vistaC)return vistaC;
+  const v=new Map(base);
+  for(const o of[...cola.filter(o=>!esFoto(o)),...cola.filter(o=>o.t==='foto')]){
+    const k=kDe(o.c,o.id),x=v.get(k);
+    if(o.t==='set')v.set(k,{c:o.c,id:o.id,data:o.d});
+    else if(o.t==='del')v.delete(k);
+    else if(x)v.set(k,{...x,data:{...x.data,...(o.t==='foto'?{ticket:o.ruta}:o.d)}});
+  }
+  return vistaC=v;
+}
+const docsDe=c=>[...vista().values()].filter(x=>x.c===c);
+const sinSubir=(c,id)=>pend.has(kDe(c,id));
+const marca=(c,id)=>sinSubir(c,id)&&(red===false||lenta)?'<small class="pdte">Pendiente de subir</small>':'';
+function cambio(){
+  vistaC=null;const p=new Set(cola.map(o=>kDe(o.c,o.id))),otro=p.size!==pend.size||[...p].some(k=>!pend.has(k));pend=p;
+  for(const e of[...escuchas])e();
+  if(otro&&db)pintar();
+  pintarSinc();
+}
+// Anota los cambios en el teléfono. Recién cuando quedaron escritos se da por guardado.
+async function encolar(ops){
+  await abierta;
+  if(!idb){for(const o of ops)await mandar(o);sincronizar();return}
+  try{
+    await enTurno(async()=>{
+      const t=idb.transaction('cola','readwrite'),s=t.objectStore('cola'),fin=finTx(t),fuera=[];
+      // Una foto nueva (o quitarla) reemplaza a la que esperaba para el mismo gasto.
+      for(const o of ops)if(esFoto(o))for(const v of cola)if(v.t==='foto'&&v.id===o.id){fuera.push(v.n);o.viejas=[...new Set([...(o.viejas||[]),...(v.viejas||[]),v.ruta])]}
+      const ks=ops.map(o=>pedido(s.add(o)));for(const n of fuera)s.delete(n);
+      await fin;const ns=await Promise.all(ks);
+      cola=[...cola.filter(o=>!fuera.includes(o.n)),...ops.map((o,i)=>({...o,n:ns[i]}))];
+    });
+  }catch(e){throw errDb(e)}
+  cambio();canal?.postMessage(1);sincronizar();
+}
+const fila=o=>({coleccion:o.c,id:o.id,data:o.d,fecha:typeof o.d.fecha==='string'?o.d.fecha:null});
+const deposito=()=>sb.storage.from('resumenes');
+const corta=e=>{const s=Number(e?.status??e?.statusCode)||0,m=String(e?.message||'');return!navigator.onLine||s===401||s===408||s===429||s>=500||/fetch|network|abort|timeout|timed out|jwt|claim|load failed/i.test(m+' '+(e?.name||''))};
+const tirar=(r)=>{if(r.error){const e=r.error;if(r.status&&e.status==null)try{e.status=r.status}catch{}throw e}return r.data};
+async function parchar(o,d){
+  const x=tirar(await sb.from('docs').select('data').eq('coleccion',o.c).eq('id',o.id).maybeSingle());
+  if(!x)return null; // lo borraron desde el otro teléfono
+  const m={...x.data,...d};tirar(await sb.from('docs').upsert(fila({...o,d:m})));return m;
+}
+// Sube un cambio. Devuelve cómo quedó el documento: datos, null si no existe más, undefined si no cambió.
+async function mandar(o){
+  if(o.t==='set'){tirar(await sb.from('docs').upsert(fila(o)));return o.d}
+  if(o.t==='del'){tirar(await sb.from('docs').delete().eq('coleccion',o.c).eq('id',o.id));return null}
+  if(o.t==='patch')return parchar(o,o.d);
+  if(o.t==='foto'){
+    const{error}=await deposito().upload(o.ruta,new Blob([o.buf],{type:o.tipo}),{contentType:o.tipo});
+    if(error&&!/exist|duplicate/i.test(error.message||'')&&String(error.statusCode)!=='409')throw error; // si ya estaba, subió en el intento anterior
+    if(o.n!=null&&!cola.some(x=>x.n===o.n))return; // la quitaron o cambiaron mientras subía
+    const d=await parchar(o,{ticket:o.ruta});
+    if(o.viejas?.length)await deposito().remove(o.viejas).catch(()=>{});
+    return d;
+  }
+  if(o.viejas?.length)tirar(await deposito().remove(o.viejas));
+}
+async function subido(ops,res){
+  await enTurno(async()=>{
+    const ks=ops.map(o=>kDe(o.c,o.id)),ult=Math.max(...ops.map(o=>o.n));
+    // Un cambio rechazado que quedó atrás de otro ya subido no se vuelve a intentar.
+    const fuera=[...ops,...cola.filter(o=>o.mal&&!esFoto(o)&&o.n<ult&&ops.some(x=>(x.t==='set'||x.t==='del')&&kDe(x.c,x.id)===kDe(o.c,o.id)))].map(o=>o.n);
+    if(idb){
+      const t=idb.transaction(['docs','cola'],'readwrite'),fin=finTx(t);for(const n of fuera)t.objectStore('cola').delete(n);
+      ops.forEach((o,i)=>{const s=t.objectStore('docs');if(res[i]===null)s.delete([o.c,o.id]);else if(res[i])s.put({c:o.c,id:o.id,data:res[i]})});await fin;
+    }
+    ops.forEach((o,i)=>{if(res[i]===null)base.delete(ks[i]);else if(res[i])base.set(ks[i],{c:o.c,id:o.id,data:res[i]})});
+    cola=cola.filter(o=>!fuera.includes(o.n));
+  });
+  cambio();canal?.postMessage(1);
+}
+async function marcarMal(o,e){
+  await enTurno(async()=>{const x=cola.find(y=>y.n===o.n);if(!x)return;x.mal=String(e?.message||'error').slice(0,120);if(idb){const{n,...d}=x,t=idb.transaction('cola','readwrite'),f=finTx(t);t.objectStore('cola').put(d,n);await f}});
+  cambio();
+}
+async function bajarTodo(){
+  const F=[];for(let k=0;;k+=1000){const d=tirar(await sb.from('docs').select('coleccion,id,data').order('coleccion').order('id').range(k,k+999));F.push(...d);if(!d.length||d.length%50)break;k+=d.length-1000}
+  const n=new Map(F.map(x=>[kDe(x.coleccion,x.id),{c:x.coleccion,id:x.id,data:x.data}]));
+  const poner=[...n].filter(([k,x])=>JSON.stringify(base.get(k)?.data)!==JSON.stringify(x.data)).map(x=>x[1]),sacar=[...base.keys()].filter(k=>!n.has(k)).map(k=>base.get(k));
+  if(poner.length||sacar.length)await enTurno(async()=>{
+    if(idb)try{const t=idb.transaction('docs','readwrite'),f=finTx(t),s=t.objectStore('docs');for(const x of poner)s.put(x);for(const x of sacar)s.delete([x.c,x.id]);await f}catch(_){}
+    base=n;
+  });
+  const primera=!bajado;bajado=new Date().toISOString();recordar('sinc-bajado',bajado);
+  if(poner.length||sacar.length||primera){cambio();canal?.postMessage(1)}
+}
+let enCurso=null,otraVuelta=false,sinTurno=0;
+function sincronizar(){
+  if(!sb||!db)return;
+  if(enCurso){otraVuelta=true;return enCurso}
+  otraVuelta=false;
+  return enCurso=(async()=>{
+    await abierta;
+    if(!navigator.onLine){conRed(false);return}
+    const reloj=setTimeout(()=>{lenta=true;pintarSinc();if(pend.size)pintar()},3000);
+    // Con dos pestañas abiertas, sube una sola. Si la otra quedó congelada, a la tercera se sube igual: repetir no duplica.
+    const corre=async l=>{if(l===null&&++sinTurno<3)return;sinTurno=0;await vuelta()};
+    try{navigator.locks?await navigator.locks.request('gastos-sinc',{ifAvailable:true},corre):await corre()}
+    catch(e){conRed(false)}
+    finally{clearTimeout(reloj);subiendo=false;if(lenta){lenta=false;if(pend.size&&db)pintar()}pintarSinc()}
+  })().finally(()=>{enCurso=null;if(otraVuelta&&red)sincronizar()});
+}
+async function vuelta(){
+  const{data:{session}}=await sb.auth.getSession();
+  if(!session){conRed(false);return} // sin sesión vigente no se manda nada: queda en la cola
+  await releer();
+  const total=cola.filter(o=>!o.mal).length;subiendo=total>0;pintarSinc();let bajo=false,hechas=0;
+  for(;;){
+    const L=cola.filter(o=>!o.mal&&!esFoto(o));let o=L[0];
+    if(!o&&!bajo){await bajarTodo();bajo=true;conRed(true);continue}
+    if(!o)o=cola.find(x=>!x.mal);
+    if(!o)break;
+    // Varias cargas nuevas seguidas van juntas en un solo envío.
+    const junto=[];if(o.t==='set')for(const x of L){if(x.t!=='set'||junto.length>=50||junto.some(y=>kDe(y.c,y.id)===kDe(x.c,x.id)))break;junto.push(x)}
+    try{
+      if(junto.length>1)try{tirar(await sb.from('docs').upsert(junto.map(fila)));await subido(junto,junto.map(x=>x.d));hechas+=junto.length;continue}catch(e){if(corta(e))throw e}
+      const r=await mandar(o);await subido([o],[r]);hechas++;
+    }catch(e){if(corta(e))throw e;await marcarMal(o,e)}
+  }
+  if(hechas&&avisoSubida){toast(avisoSubida===1?'Volvió internet: se subió lo que faltaba.':`Volvió internet: se subieron ${avisoSubida} cambios.`)}
+  avisoSubida=0;
+}
+function conRed(si){
+  const vuelve=si&&red===false,otra=(red===false)===si;red=si;if(otra&&pend.size&&db)pintar();
+  if(!si)avisoSubida=pend.size;
+  pintarSinc();if(vuelve)cargarRes();
+}
+const cuando2=s=>new Date(s).toLocaleString('es-AR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+function pintarSinc(){
+  const n=new Set(cola.filter(o=>!o.mal).map(o=>kDe(o.c,o.id))).size,malas=cola.filter(o=>o.mal).length,c=n===1?'1 cambio pendiente de sincronizar':n+' cambios pendientes de sincronizar',b=$('sinc');
+  let t='';
+  if(!db)t=n?`Hay ${c}. Entrá con tu usuario y se ${n===1?'sube solo':'suben solos'}.`:'';
+  else if(red===false||!navigator.onLine)t=(navigator.onLine?'No me pude conectar. ':'Sin internet. ')+(n?`${c[0].toUpperCase()+c.slice(1)}: se ${n===1?'sube solo':'suben solos'} cuando vuelva.`:bajado?`Ves lo guardado el ${cuando2(bajado)}. Podés cargar igual.`:'Todavía no bajé los datos a este dispositivo.');
+  else if(n&&lenta&&!subiendo)t=c[0].toUpperCase()+c.slice(1)+'. Conectando…';
+  else if(subiendo&&n&&lenta)t=n===1?'Subiendo 1 cambio…':`Subiendo ${n} cambios…`;
+  else if(lenta&&!n)t='Conectando… Mientras tanto ves lo último guardado.';
+  b.querySelector('span').textContent=t+(malas?(t?' ':'')+(malas===1?'La base rechazó 1 cambio.':`La base rechazó ${malas} cambios.`):'');
+  $('sincR').hidden=$('sincD').hidden=!malas||!db;b.hidden=!t&&!malas;
+}
+$('sincR').onclick=async()=>{await enTurno(async()=>{for(const x of cola)delete x.mal;if(idb){const t=idb.transaction('cola','readwrite'),f=finTx(t);for(const{n,...d}of cola)t.objectStore('cola').put(d,n);await f}});cambio();sincronizar()};
+$('sincD').onclick=async()=>{const m=cola.filter(o=>o.mal);if(!m.length||!confirm(m.length===1?'¿Descartar el cambio que no se pudo subir? No se puede deshacer.':`¿Descartar los ${m.length} cambios que no se pudieron subir? No se puede deshacer.`))return;await subido(m,m.map(()=>undefined))};
+let canalVivo=null,relojVivo=0;
+function enVivo(){
+  if(canalVivo||!sb)return;
+  canalVivo=sb.channel('docs-'+Math.random().toString(36).slice(2)).on('postgres_changes',{event:'*',schema:'public',table:'docs'},()=>{clearTimeout(relojVivo);relojVivo=setTimeout(sincronizar,400)}).subscribe(s=>{if(s==='SUBSCRIBED')sincronizar()});
+}
+let tics=0;
+setInterval(()=>{if(db&&!document.hidden&&(++tics%2===0||red===false||cola.some(o=>!o.mal)))sincronizar()},15000);
+addEventListener('online',()=>sincronizar());addEventListener('offline',()=>conRed(false));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db){pintar();pintarVen();sincronizar()}});
 function mkdb(){
-  const sel=(c,w)=>{let q=sb.from('docs').select('id,data').eq('coleccion',c);for(const[f,o,v]of w){if(o==='>=')q=q.gte(f,v);else if(o==='<=')q=q.lte(f,v);else if(o==='==')q=q.eq(f,v)}return q.limit(1000)};
-  const ref=(c,id)=>({id,path:c+'/'+id,
-    set:async d=>{const{error}=await sb.from('docs').upsert({coleccion:c,id,data:d,fecha:typeof d.fecha==='string'?d.fecha:null});if(error)throw errDb(error)},
-    update:async d=>{const{data,error}=await sb.from('docs').select('data').eq('coleccion',c).eq('id',id).single();if(error)throw errDb(error);const m={...data.data,...d};const r=await sb.from('docs').upsert({coleccion:c,id,data:m,fecha:typeof m.fecha==='string'?m.fecha:null});if(r.error)throw errDb(r.error)},
-    delete:async()=>{const{error}=await sb.from('docs').delete().eq('coleccion',c).eq('id',id);if(error)throw errDb(error)}});
+  const ref=(c,id)=>({id,path:kDe(c,id),
+    set:d=>encolar([{t:'set',c,id,d}]),
+    update:d=>encolar([{t:'patch',c,id,d}]),
+    delete:()=>encolar([{t:'del',c,id}])});
   const q=(c,w=[])=>({
     where:(f,o,v)=>q(c,[...w,[f,o,v]]),limit:()=>q(c,w),
-    onSnapshot(next,err){
-      let vivo=true;
-      const run=async()=>{const{data,error}=await sel(c,w);if(!vivo)return;if(error){err?.(errDb(error));return}next({docs:data.map(d=>({id:d.id,data:()=>d.data})),metadata:{fromCache:false}})};
-      run();
-      const ch=sb.channel('c-'+c+'-'+Math.random().toString(36).slice(2)).on('postgres_changes',{event:'*',schema:'public',table:'docs',filter:'coleccion=eq.'+c},run).subscribe();
-      const t=setInterval(run,30000);
-      return()=>{vivo=false;clearInterval(t);sb.removeChannel(ch)};
+    onSnapshot(next){
+      let vivo=true,ult='';
+      const dar=()=>{
+        if(!vivo)return;
+        const l=docsDe(c).filter(x=>w.every(([f,o,v])=>{const y=x.data[f];return typeof y==='string'&&(o==='>='?y>=v:o==='<='?y<=v:y===v)})),s=JSON.stringify([!!bajado,l]);
+        if(s===ult)return;ult=s;
+        next({docs:l.map(x=>({id:x.id,data:()=>x.data})),metadata:{fromCache:!bajado}});
+      };
+      escuchas.add(dar);abierta.then(()=>{if(bajado||base.size||cola.length)dar()});
+      return()=>{vivo=false;escuchas.delete(dar)};
     },
     doc:(id=crypto.randomUUID())=>ref(c,id),
     add:d=>ref(c,crypto.randomUUID()).set(d)});
@@ -649,7 +835,7 @@ async function cargarRes(){
   const m=mes;resMes=m;$('resT').textContent='Resúmenes de tarjeta · '+nomMes(m,true);
   const{data,error}=await sb.storage.from('resumenes').list(m,{limit:100,sortBy:{column:'created_at',order:'desc'}});
   if(m!==mes)return;
-  if(error){$('resL').innerHTML='';resMal('No se pudieron cargar los resúmenes.');return}
+  if(error){$('resL').innerHTML='';resMal(sinRed()?'Los resúmenes se ven y se suben con internet.':'No se pudieron cargar los resúmenes.');return}
   resMal('');
   const l=(data||[]).filter(x=>x.name&&!x.name.startsWith('.'));
   $('resAyuda').hidden=l.length>0;
@@ -658,6 +844,7 @@ async function cargarRes(){
 $('resG').onchange=$('resF').onchange=async e=>{
   const fs=[...e.target.files];e.target.value='';resMal('');
   if(!sb||!db)return;
+  if(sinRed()){resMal('Para subir un resumen hace falta internet.');return}
   const m=mes;let fallo=[];
   for(const f of fs){
     if(!RTIPOS.includes(f.type)){fallo.push(f.name+': solo PDF o foto (JPG, PNG)');continue}
@@ -687,18 +874,16 @@ const achicar=async f=>{try{const im=await createImageBitmap(f),k=Math.min(1,160
 $('tkFC').onchange=$('tkF').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';const id=tkId;if(!f||!id||!sb||!db)return;
   if(!f.type.startsWith('image/')){toast('Elegí una foto (JPG o PNG).');return}
-  toast('Subiendo la foto…');
-  const bl=await achicar(f);
-  if(bl.size>RMAX){toast('La foto pesa más de 10 MB.');return}
-  const g=gastos.find(x=>x.id===id),ruta='tickets/'+id+'/'+Date.now()+extDe(bl.type);
-  const{error}=await sb.storage.from('resumenes').upload(ruta,bl,{contentType:bl.type||'image/jpeg'});
-  if(error){toast('No se pudo subir la foto. Probá de nuevo.');return}
-  try{await db.doc('gastos/'+id).update({ticket:ruta})}catch{toast('Se subió la foto pero no se pudo guardar en el gasto.');return}
-  if(g?.ticket)sb.storage.from('resumenes').remove([g.ticket]);
-  toast('Ticket guardado.');
+  try{await encolar([await prepararFoto(id,f,gastos.find(x=>x.id===id)?.ticket)])}
+  catch(x){toast(x.message==='foto grande'?'La foto pesa más de 10 MB.':fallo(x));return}
+  toast(sinRed()?'Ticket guardado. Se sube solo cuando haya internet.':'Ticket guardado.');
 };
+const sinRed=()=>red===false||!navigator.onLine;
 async function verTicket(id){
   const g=gastos.find(x=>x.id===id);if(!g?.ticket||!sb)return;
+  const f=cola.find(o=>o.t==='foto'&&o.ruta===g.ticket);
+  if(f){const u=URL.createObjectURL(new Blob([f.buf],{type:f.tipo}));if(!window.open(u,'_blank'))location.href=u;setTimeout(()=>URL.revokeObjectURL(u),60000);return}
+  if(sinRed()){toast('Para ver este ticket hace falta internet.');return}
   const w=window.open('','_blank');
   const{data,error}=await sb.storage.from('resumenes').createSignedUrl(g.ticket,300);
   if(error||!data?.signedUrl){w?.close();toast('No se pudo abrir el ticket.');return}
@@ -714,15 +899,15 @@ function preguntaTicket(id,b,nueva){
     else if(a==='cam'){tkId=id;$('tkFC').click()}
     else if(a==='gal'){tkId=id;$('tkF').click()}
     else if(confirm('¿Quitar la foto de este ticket?')){const g=gastos.find(x=>x.id===id);
-      try{await db.doc('gastos/'+id).update({ticket:null});if(g?.ticket)sb.storage.from('resumenes').remove([g.ticket]);toast('Ticket quitado.')}catch{toast('No se pudo quitar.')}}};
+      try{await encolar([{t:'patch',c:'gastos',id,d:{ticket:null}},{t:'quitar',c:'gastos',id,viejas:g?.ticket?[g.ticket]:[]}]);toast('Ticket quitado.')}catch{toast('No se pudo quitar.')}}};
 }
 $('tkCam').onchange=$('tkForm').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!f.type.startsWith('image/')){mal('Elegí una foto (JPG o PNG).');return}mal('');tkPend=f;pintarForm()};
 $('tkQuitar').onclick=()=>{tkPend=null;pintarForm()};
-async function subirTicket(id,f){
+// La foto se guarda en el teléfono (ya achicada) y sube después que el gasto.
+async function prepararFoto(id,f,vieja){
   const bl=await achicar(f);if(bl.size>RMAX)throw new Error('foto grande');
-  const ruta='tickets/'+id+'/'+Date.now()+extDe(bl.type);
-  const{error}=await sb.storage.from('resumenes').upload(ruta,bl,{contentType:bl.type||'image/jpeg'});
-  if(error)throw new Error('subida');return ruta;
+  const tipo=bl.type||'image/jpeg';
+  return{t:'foto',c:'gastos',id,ruta:'tickets/'+id+'/'+Date.now()+extDe(tipo),tipo,buf:await bl.arrayBuffer(),viejas:vieja?[vieja]:[]};
 }
 const malL=t=>{$('malL').textContent=t;$('malL').hidden=!t};
 function ponerCierres(n){
@@ -736,11 +921,9 @@ addEventListener('hashchange',irResumenes);
 async function entrar(user){
   if(user&&yo?.id===user.id&&db)return;
   yo=user||null;
-  if(!user){db=null;$('login').hidden=false;document.body.classList.add('sin');return}
+  if(!user){db=null;escuchas.clear();oidos.clear();pintarSinc();$('login').hidden=false;document.body.classList.add('sin');return}
   $('login').hidden=true;db=mkdb();
-  const{data}=await sb.from('miembros').select('persona').eq('email',user.email).maybeSingle();
-  if(data?.persona&&P[data.persona])quien=data.persona;
-  else avisar('Tu mail todavía no está autorizado en esta app. Pedile a quien la armó que lo agregue.');
+  const kp='persona-'+user.id,pg=recordar(kp);if(P[pg])quien=pg;
   document.body.classList.remove('sin');
   pintarForm();escuchar();irResumenes();
   db.collection('vencimientos').onSnapshot(s=>{vens=s.docs.map(x=>({id:x.id,...vLimpio(x.data())})).filter(v=>v.concepto);pintarVen()},()=>{$('vRes').textContent='No se pudieron cargar los vencimientos. Sigo intentando.'});
@@ -748,6 +931,12 @@ async function entrar(user){
   db.collection('cierres').onSnapshot(s=>{
     const n=Object.fromEntries(s.docs.filter(x=>/^\d{4}-\d\d$/.test(x.id)).map(x=>[x.id,x.data()]).sort(([a],[b])=>a.localeCompare(b)));
     ponerCierres(n);
+  },()=>{});
+  sincronizar();try{navigator.storage?.persist?.().catch(()=>{})}catch{}
+  sb.from('miembros').select('persona').eq('email',user.email).maybeSingle().then(({data,error})=>{
+    if(error||yo?.id!==user.id)return;
+    if(!P[data?.persona]){avisar('Tu mail todavía no está autorizado en esta app. Pedile a quien la armó que lo agregue.');return}
+    if(pg!==data.persona){recordar(kp,data.persona);quien=data.persona;pintarForm()}
   },()=>{});
   db.collection('rubros').onSnapshot(s=>{propias=s.docs.map(x=>x.data().nombre).filter(x=>typeof x==='string');pintarForm()},()=>{});
 }
@@ -760,7 +949,17 @@ $('fl').onsubmit=async e=>{
   if(error)malL(/invalid|credentials/i.test(error.message||'')?'Mail o contraseña incorrectos.':'No se pudo entrar. Revisá la conexión y probá de nuevo.');
   else $('pw').value='';
 };
-$('salir').onclick=async()=>{await sb.auth.signOut();location.reload()};
+$('salir').onclick=async()=>{
+  await abierta;const n=pend.size;
+  if(n&&!confirm(`Hay ${n===1?'1 cambio':n+' cambios'} sin subir. Si salís ahora se ${n===1?'pierde':'pierden'}. ¿Salir igual?`))return;
+  if(!n&&sinRed()&&!confirm('Sin internet no vas a poder volver a entrar hasta tener conexión. ¿Salir igual?'))return;
+  const b=$('salir');b.disabled=true;
+  try{await Promise.race([sb.auth.signOut(),new Promise(r=>setTimeout(r,5000))])}catch(_){}
+  // Al salir no queda nada guardado en el dispositivo.
+  for(const k of[CLAVE_SES,'sinc-bajado','persona-'+yo?.id])try{localStorage.removeItem(k)}catch{}
+  try{await enTurno(async()=>{if(!idb)return;const t=idb.transaction(['docs','cola'],'readwrite'),f=finTx(t);t.objectStore('docs').clear();t.objectStore('cola').clear();await f})}catch(_){}
+  location.reload();
+};
 // Vencimientos: {concepto, detalle, aviso, vence ('' si no se sabe), monto (null si no se sabe), pagado, pagadoEl, creado}
 let vens=[],vEdit=null,vCarga=null,vPisa=false;
 let cuos=[],cCarga=null,zCarga=null;
@@ -1062,15 +1261,28 @@ $('cvC').oninput=$('cvB').oninput=()=>{
 };
 $('cvAct').onclick=()=>cvTraer(true);
 cvCampos();cvCalc();cvNota();vacCampos();cvTraer();
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(r=>{
+  // Con la página ya cargada, guarda también los lectores de PDF y de comprobantes para usarlos sin internet.
+  if(!navigator.connection?.saveData)setTimeout(()=>r.active?.postMessage('lectores'),8000);
+}).catch(()=>{});
 async function empezar(d){
   if(d?.mes){mes=d.mes;quien=d.quien;cat=d.cat;cuando=d.cuando;edit=d.edit;tipo=d.tipo||'gasto';for(const i in d.v)$(i).value=d.v[i]}
   pintarForm();pintar();
   const cfg=window.CONFIG;
   if(!cfg?.SUPABASE_URL||/PEGAR/.test(cfg.SUPABASE_URL)||!window.supabase){document.body.classList.remove('sin');avisar('Falta conectar la base de datos: completá el archivo config.js (los pasos están en el README).');return}
-  sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);
-  const lento=setTimeout(()=>avisar('Está tardando en conectar. Sigo intentando.'),10000);
-  sb.auth.onAuthStateChange((ev,ses)=>{clearTimeout(lento);entrar(ses?.user);if(ses?.user)tomarCompartido()});
+  // Un pedido que no contesta se corta, para reintentarlo después. Las fotos tienen más tiempo.
+  const conTope=(u,o={})=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),/\/storage\/v1\/object\/resumenes/.test(String(u?.url||u))?120000:20000);if(o.signal)o.signal.addEventListener('abort',()=>c.abort());return fetch(u,{...o,signal:c.signal}).finally(()=>clearTimeout(t))};
+  sb=supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{global:{fetch:conTope}});
+  // Si ya había entrado en este dispositivo, abre enseguida con lo guardado, haya o no internet.
+  const antes=sesionGuardada();if(antes){entrar(antes);tomarCompartido()}
+  const lento=setTimeout(()=>{if(!db)avisar('Está tardando en conectar. Sigo intentando.')},10000);
+  sb.auth.onAuthStateChange((ev,ses)=>{
+    clearTimeout(lento);
+    // Sin internet la sesión vencida no se puede renovar todavía, pero sigue guardada: no se lo saca de la app.
+    if(!ses?.user&&ev!=='SIGNED_OUT'&&sesionGuardada())return;
+    entrar(ses?.user);if(!ses?.user)return;
+    tomarCompartido();setTimeout(()=>{enVivo();sincronizar()},0);
+  });
 }
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>({mes,quien,cat,cuando,edit,tipo,v:Object.fromEntries(['monto','nueva','fecha','nota','buscar'].map(i=>[i,$(i).value]))}));
