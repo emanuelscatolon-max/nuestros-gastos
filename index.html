@@ -158,6 +158,9 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 #venc .vm{text-align:right;flex:none}#venc .vm b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-bottom:4px}
 #venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#cuImp ul{margin:8px 0;padding-left:20px}#vImp,#cuImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok),#cuImp .fila button:not(.ok){background:var(--bg)}
 @media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
+#vac{display:grid;gap:12px}#vac[hidden]{display:none}#vac .vacio{margin:0}
+#vac .pf label{align-content:end}.vac3{container-type:inline-size;background:var(--sol);color:var(--tinta);border-radius:8px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-weight:600;line-height:1.25}.vac3 span{font-size:14px;display:flex;flex-direction:column;justify-content:space-between}.vac3 strong{display:block;font:800 min(30px,calc((100cqw - 20px) / 3 / (var(--n,8) * .58)))/1.15 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mov .otra{color:var(--soft)}
 #conv{display:grid;gap:16px;width:100%;max-width:528px;margin-inline:auto;scroll-margin-top:8px}#conv>h2,#conv>.vacio{margin:0}
 .cvr{background:var(--sol);color:var(--tinta);border-radius:8px;padding:14px;text-align:center;font-weight:600;container-type:inline-size}.cvr span{display:block}.cvr strong{display:block;font:800 min(64px,calc(100cqw / (var(--n,8) * .5)))/1.05 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
 /* Títulos numerados y centrados, una sección debajo de la otra */
@@ -211,9 +214,13 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 <form id="form" novalidate>
 <h2 id="titulo" data-n="3">Cargar un gasto</h2>
 <div class="dos" id="tipo" role="group" aria-label="Qué querés cargar"></div>
-<div><label for="monto">Monto</label><div class="monto">$<input id="monto" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+<div><label for="monto" id="lmonto">Monto</label><div class="monto">$<input id="monto" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
 <fieldset><legend id="lq">Quién pagó</legend><div class="dos" id="quien"></div></fieldset>
 <fieldset id="frub"><legend>Rubro</legend><div class="chips" id="cats"></div><input class="txt corto" id="nueva" maxlength="30" placeholder="Nombre del rubro" aria-label="Nombre del rubro nuevo" hidden></fieldset>
+<div id="vac" hidden>
+<div class="vac3" role="status"><span>Pesos chilenos<strong id="vacC">$0</strong></span><span>Pesos argentinos<strong id="vacA">$0</strong></span><span>Dólares (US$)<strong id="vacU">0,00</strong></span></div>
+<div class="pf"><label>Pesos chilenos por dólar<input class="txt" id="vacTC" inputmode="decimal" autocomplete="off"></label><label>Pesos argentinos por dólar billete<input class="txt" id="vacTA" inputmode="decimal" autocomplete="off"></label></div>
+<p class="vacio" id="vacF"></p></div>
 <fieldset><legend>Cuándo</legend><div class="chips" id="dias"></div><input class="txt corto" id="fecha" type="date" aria-label="Fecha del gasto" hidden></fieldset>
 <div><label for="nota">Nota (opcional)</label><input class="txt" id="nota" maxlength="120" autocomplete="off" placeholder="Por ejemplo: compra del mes"></div>
 <fieldset id="ftk"><legend>Foto del ticket o factura (opcional)</legend><div class="fila"><label class="subir" for="tkCam">Sacar foto</label><input id="tkCam" type="file" accept="image/*" capture="environment" hidden><label class="subir" for="tkForm">Elegir de la galería</label><input id="tkForm" type="file" accept="image/*" hidden><button type="button" id="tkQuitar" hidden>Quitar foto</button></div><p class="vacio" id="tkNom"></p></fieldset>
@@ -268,7 +275,7 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const P={emmanuel:{n:'Emmanuel',c:'var(--e)'},macarena:{n:'Macarena',c:'var(--m)'}},IDS=Object.keys(P);
-const BASE=['Supermercado','Casa','Servicios','Transporte','Salud','Salidas','Ropa','Educación','Otros'],SIN='Sin rubro';
+const BASE=['Supermercado','Casa','Servicios','Transporte','Salud','Salidas','Ropa','Educación','Vacaciones en Chile','Otros'],SIN='Sin rubro',VAC='Vacaciones en Chile';
 const pesos=n=>(n<0?'-':'')+'$'+Math.abs(n).toLocaleString('es-AR',n%1?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0});
 const p2=n=>String(n).padStart(2,'0');
 const iso=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
@@ -297,6 +304,32 @@ let quien=P[guardado]?guardado:'',cat='',cuando='hoy',edit=null,fCat='',fQuien='
 
 const boton=(v,t,on,c)=>`<button type="button" data-v="${esc(v)}" aria-pressed="${on}"${c?` style="--c:${c}"`:''}>${esc(t)}</button>`;
 const rubros=()=>{const v=new Map();for(const c of[...BASE,...propias,...gastos.map(g=>g.rubro),...(cat&&cat!=='+'?[cat]:[])])if(c!==SIN&&!v.has(c.toLowerCase()))v.set(c.toLowerCase(),c);return[...v.values()]};
+// Rubro VAC: el gasto se escribe en pesos chilenos. Se guarda monto (pesos argentinos, para todos los totales),
+// clp (lo que se escribió) y tc {clp, ars} (las cotizaciones usadas), así no cambia cuando se mueve el dólar.
+// Un gasto en pesos argentinos que ya estaba en ese rubro (importado o pasado desde la lista) sigue en pesos argentinos.
+const esVac=c=>c.toLowerCase()===VAC.toLowerCase();
+const enClp=()=>tipo==='gasto'&&esVac(cat)&&!(edit&&esVac(edit.rubro)&&!(edit.clp>0));
+const usd=n=>'US$ '+n.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const enUsd=x=>x.clp/x.tc.clp,tieneClp=x=>x.clp>0&&x.tc?.clp>0&&x.tc?.ars>0;
+let tcEdit=null; // cotizaciones propias del gasto que se corrige; null = las del conversor
+const vacTc=()=>({clp:leer($('vacTC').value),ars:leer($('vacTA').value)});
+const aArs=(n,t)=>Math.round(n/t.clp*t.ars);
+const vacCampos=()=>{const t=tcEdit||cv;$('vacTC').value=enCampo(t.clp);$('vacTA').value=enCampo(t.ars)};
+function vacCalc(){
+  const si=enClp();$('vac').hidden=!si;$('lmonto').textContent=si?'Monto en pesos chilenos':'Monto';if(!si)return;
+  const n=leer($('monto').value)||0,t=vacTc(),ok=t.clp>0&&t.ars>0;
+  $('vacC').textContent=pesos(n);$('vacA').textContent=ok?pesos(aArs(n,t)):'—';$('vacU').textContent=ok?usd(n/t.clp).slice(4):'—';
+  $('vac').style.setProperty('--n',Math.max(7,...['vacC','vacA','vacU'].map(i=>$(i).textContent.length)));
+  $('vacF').textContent=!ok?'Completá las dos cotizaciones con un número mayor que cero.':tcEdit?'Cotizaciones con las que se guardó este gasto. Podés cambiarlas.':'Son las mismas cotizaciones del conversor. Podés cambiarlas.';
+}
+// Al corregir un gasto, si el cambio de rubro cambia la moneda se convierte el monto, para que siga valiendo lo mismo.
+function elegirRubro(v){
+  const antes=enClp(),n=leer($('monto').value);cat=v;const ahora=enClp();
+  if(ahora&&!antes&&!edit)vacCampos();
+  if(!edit||antes===ahora||!(n>0))return;
+  const t=vacTc();if(!(t.clp>0&&t.ars>0))return;
+  $('monto').value=enCampo(ahora?(n===edit.monto&&edit.clp>0?edit.clp:Math.round(n/t.ars*t.clp)):(n===edit.clp?edit.monto:aArs(n,t)));
+}
 function pintarForm(){
   $('quien').innerHTML=IDS.map(i=>boton(i,P[i].n,quien===i,P[i].c)).join('');
   $('cats').innerHTML=rubros().map(c=>boton(c,c,cat===c)).join('')+boton('+','Otro rubro',cat==='+');
@@ -309,6 +342,7 @@ function pintarForm(){
   $('titulo').textContent=(edit?'Corregir ':'Cargar un ')+(ei?'ingreso':'gasto');
   $('ok').textContent=ocupado?'Guardando…':edit?'Guardar cambios':ei?'Guardar ingreso':'Guardar gasto';$('ok').disabled=ocupado;
   $('cancelar').hidden=$('borrar').hidden=!edit;
+  vacCalc();
 }
 function pintar(){
   const g=gastos.filter(enR),t=suma(g),de=i=>suma(g.filter(x=>x.pago===i));
@@ -333,7 +367,7 @@ function pintar(){
   for(const x of v){
     if(x.fecha!==f){f=x.fecha;const s=dia(f).toLocaleDateString('es-AR',{weekday:'long',day:'numeric',month:'long'});h+=`<h3><span>${f===hoy()?'Hoy':f===hoy(-1)?'Ayer':s[0].toUpperCase()+s.slice(1)}</span><span>${pesos(suma(v.filter(y=>y.fecha===f)))}</span></h3>`}
     const sin=x.rubro===SIN;
-    h+=`<div class="fil" style="--c:${P[x.pago]?.c}"><div class="mov"><button type="button" class="d" data-id="${esc(x.id)}" aria-label="Corregir ${esc(x.nota||x.rubro)}, ${pesos(x.monto)}"><span>${esc(x.nota||(sin?'Gasto':x.rubro))}<small class="q">${esc(P[x.pago]?.n)}</small></span><b>${pesos(x.monto)}</b></button><button type="button" class="r${sin?' sin':''}" data-r="${esc(x.id)}" aria-expanded="${abierto===x.id}">${sin?'Elegir rubro':esc(x.rubro)}</button><button type="button" class="tk${x.ticket?' si':''}" data-tk="${esc(x.id)}" aria-label="${x.ticket?'Ver el ticket':'Sacar foto del ticket'}: ${esc(x.nota||x.rubro)}">${x.ticket?'Ticket':'+ Foto'}</button></div>${abierto===x.id?`<div class="chips elegir" role="group" aria-label="Rubro">${rubros().map(c=>`<button type="button" data-pone="${esc(c)}" aria-pressed="${c===x.rubro}">${esc(c)}</button>`).join('')}</div>`:''}</div>`;
+    h+=`<div class="fil" style="--c:${P[x.pago]?.c}"><div class="mov"><button type="button" class="d" data-id="${esc(x.id)}" aria-label="Corregir ${esc(x.nota||x.rubro)}, ${pesos(x.monto)}"><span>${esc(x.nota||(sin?'Gasto':x.rubro))}<small class="q">${esc(P[x.pago]?.n)}</small>${tieneClp(x)?`<small class="otra">${pesos(x.clp)} chilenos · ${usd(enUsd(x))}</small>`:''}</span><b>${pesos(x.monto)}</b></button><button type="button" class="r${sin?' sin':''}" data-r="${esc(x.id)}" aria-expanded="${abierto===x.id}">${sin?'Elegir rubro':esc(x.rubro)}</button><button type="button" class="tk${x.ticket?' si':''}" data-tk="${esc(x.id)}" aria-label="${x.ticket?'Ver el ticket':'Sacar foto del ticket'}: ${esc(x.nota||x.rubro)}">${x.ticket?'Ticket':'+ Foto'}</button></div>${abierto===x.id?`<div class="chips elegir" role="group" aria-label="Rubro">${rubros().map(c=>`<button type="button" data-pone="${esc(c)}" aria-pressed="${c===x.rubro}">${esc(c)}</button>`).join('')}</div>`:''}</div>`;
   }
   $('movs').innerHTML=h||`<p class="vacio">${!listo?'':g.length?'Ningún movimiento coincide con la búsqueda.':'Todavía no hay gastos '+eti()+'. El primero que carguen aparece acá, para los dos.'}</p>`;
   graficas();
@@ -521,13 +555,13 @@ $('impOk').onclick=async()=>{
   const mx=lista.map(x=>x.fecha).sort().at(-1);if(mx&&(per?(mx<per.d||mx>per.h):perDe(mx)!==mes))irA(perDe(mx));
 };
 const irA=m=>{mesTocado=true;mes=m;per=null;fCat='';escuchar()};
-function limpiar(){edit=null;tkPend=null;cat='';cuando='hoy';for(const i of['monto','nueva','fecha','nota'])$(i).value='';mal('');pintarForm()}
+function limpiar(){edit=null;tcEdit=null;vacCampos();tkPend=null;cat='';cuando='hoy';for(const i of['monto','nueva','fecha','nota'])$(i).value='';mal('');pintarForm()}
 $('prev').onclick=()=>irA(mover(mes,-1));$('next').onclick=()=>irA(mover(mes,1));
 const alTocar=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset.v??b.dataset.id,b)});
 const foco=(id,v)=>[...$(id).children].find(b=>b.dataset.v===v)?.focus();
 alTocar('tipo',v=>{tipo=v;mal('');pintarForm();foco('tipo',v)});
 alTocar('quien',v=>{quien=v;pintarForm();foco('quien',v)});
-alTocar('cats',v=>{cat=v;pintarForm();v==='+'?$('nueva').focus():foco('cats',v)});
+alTocar('cats',v=>{elegirRubro(v);pintarForm();v==='+'?$('nueva').focus():foco('cats',v)});
 alTocar('dias',v=>{cuando=v;if(v==='otra'&&!$('fecha').value)$('fecha').value=hoy(-2);pintarForm();foco('dias',v)});
 alTocar('cols',v=>{irA(v);foco('cols',v)});
 const detalle=e=>{const b=e.target.closest('button');if(!b)return;$('leeMes').textContent=b.getAttribute('aria-label')};
@@ -538,7 +572,7 @@ const cruzar=e=>{const q=puntos;if(!q)return;const c=$('linea').getBoundingClien
 $('linea').addEventListener('pointermove',cruzar);$('linea').addEventListener('pointerdown',cruzar);
 $('linea').addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')graficas()});
 let ancho=0;const mide=new ResizeObserver(()=>{const w=$('linea').clientWidth;if(w!==ancho){ancho=w;graficas()}});mide.observe($('linea'));
-alTocar('ings',(v,b)=>{const i=ingresos.find(x=>x.id===b.dataset.id);if(!i||$('form').hidden)return;edit=i;tipo='ingreso';quien=i.quien;cuando='otra';$('fecha').value=i.fecha;$('monto').value=enCampo(i.monto);$('nota').value=i.nota;mal('');pintarForm();$('form').scrollIntoView({block:'start'})});
+alTocar('ings',(v,b)=>{const i=ingresos.find(x=>x.id===b.dataset.id);if(!i||$('form').hidden)return;edit=i;tcEdit=null;tipo='ingreso';quien=i.quien;cuando='otra';$('fecha').value=i.fecha;$('monto').value=enCampo(i.monto);$('nota').value=i.nota;mal('');pintarForm();$('form').scrollIntoView({block:'start'})});
 alTocar('filtro',v=>{if(v==='x')fCat='';else fQuien=v;pintar();foco('filtro',v)});
 alTocar('resumen',v=>{fCat=fCat===v?'':v;pintar();if(fCat)$('lista').scrollIntoView({block:'start'})});
 alTocar('movs',(v,b)=>{
@@ -546,21 +580,27 @@ alTocar('movs',(v,b)=>{
   if(b.dataset.tk){const g=gastos.find(x=>x.id===b.dataset.tk);if(g?.ticket)preguntaTicket(g.id,b);else preguntaTicket(b.dataset.tk,b,true);return}
   if(r){abierto=abierto===r?'':r;pintar();[...$('movs').querySelectorAll('.r')].find(x=>x.dataset.r===r)?.focus();return}
   if(pone){const q=abierto;abierto='';pintar();db.doc('gastos/'+q).update({rubro:pone}).then(()=>toast('Pasó a '+pone+'.'),e=>toast(fallo(e)));return}
-  const g=gastos.find(x=>x.id===id);if(!g||$('form').hidden)return;edit=g;tipo='gasto';quien=g.pago;cat=g.rubro===SIN?'':g.rubro;cuando='otra';$('fecha').value=g.fecha;$('monto').value=enCampo(g.monto);$('nota').value=g.nota;mal('');pintarForm();$('form').scrollIntoView({block:'start'})});
+  const g=gastos.find(x=>x.id===id);if(!g||$('form').hidden)return;edit=g;tipo='gasto';quien=g.pago;cat=g.rubro===SIN?'':g.rubro;cuando='otra';$('fecha').value=g.fecha;tcEdit=tieneClp(g)?g.tc:null;vacCampos();$('monto').value=enCampo(enClp()?g.clp:g.monto);$('nota').value=g.nota;mal('');pintarForm();$('form').scrollIntoView({block:'start'})});
 $('buscar').oninput=pintar;
+$('monto').oninput=vacCalc;
+$('vacTC').oninput=$('vacTA').oninput=()=>{const t=vacTc(),ok=t.clp>0&&t.ars>0;if(tcEdit){if(ok)tcEdit=t}else{cv.mano=true;if(ok){cv={...t,f:hoy(),mano:true};recordar('conversor',JSON.stringify(cv));cvCampos();cvCalc();cvNota()}}vacCalc()};
 $('monto').onblur=()=>{const n=leer($('monto').value);if(n>0)$('monto').value=enCampo(n)};
 $('cancelar').onclick=()=>{limpiar();const g=recordar('gastos-quien');quien=P[g]?g:'';pintarForm()};
 $('borrar').onclick=async()=>{const{id,...d}=edit,col=tipo==='ingreso'?'ingresos':'gastos';try{await db.doc(col+'/'+id).delete();$('cancelar').onclick();toast(col==='ingresos'?'Ingreso borrado.':'Gasto borrado.',()=>db.doc(col+'/'+id).set(d).catch(e=>toast(fallo(e))))}catch(e){mal(fallo(e))}};
 $('form').onsubmit=async e=>{
   e.preventDefault();if(ocupado)return;
-  const monto=leer($('monto').value),fecha=cuando==='hoy'?hoy():cuando==='ayer'?hoy(-1):$('fecha').value;
+  let monto=leer($('monto').value);const fecha=cuando==='hoy'?hoy():cuando==='ayer'?hoy(-1):$('fecha').value;
   let c=cat==='+'?$('nueva').value.trim().replace(/\s+/g,' '):cat;
   const ya=rubros().find(x=>x.toLowerCase()===c.toLowerCase()),esNueva=cat==='+'&&c&&!ya;c=ya||c;
-  const falta=!(monto>0)?['Escribí un monto, por ejemplo 12.500.','monto']:!quien?[tipo==='ingreso'?'Elegí quién cobró.':'Elegí quién pagó.']:tipo==='gasto'&&cat==='+'&&!c?['Escribí el nombre del rubro.','nueva']:!/^\d{4}-\d\d-\d\d$/.test(fecha)?['Elegí la fecha.','fecha']:null;
+  // Escribió el nombre de este rubro en "Otro rubro": se lo elige y se muestra la conversión antes de guardar.
+  if(tipo==='gasto'&&cat==='+'&&esVac(c)){elegirRubro(c);pintarForm();if(enClp()){mal('Ese rubro va en pesos chilenos. Revisá el monto y volvé a guardar.');$('monto').focus();return}}
+  const chi=enClp(),tc=chi?vacTc():null,clp=monto;
+  const falta=!(monto>0)?['Escribí un monto, por ejemplo 12.500.','monto']:!quien?[tipo==='ingreso'?'Elegí quién cobró.':'Elegí quién pagó.']:tipo==='gasto'&&cat==='+'&&!c?['Escribí el nombre del rubro.','nueva']:!/^\d{4}-\d\d-\d\d$/.test(fecha)?['Elegí la fecha.','fecha']:chi&&!(tc.clp>0&&tc.ars>0)?['Completá las dos cotizaciones con un número mayor que cero.',tc.clp>0?'vacTA':'vacTC']:chi&&!(aArs(clp,tc)>0)?['Ese monto es muy chico: no llega a un peso argentino.','monto']:null;
+  if(!falta&&chi)monto=aArs(clp,tc);
   if(falta){mal(falta[0]);if(falta[1])$(falta[1]).focus();return}
   if(!db){mal('Todavía no hay conexión. Esperá unos segundos y probá de nuevo.');return}
   mal('');ocupado=true;pintarForm();
-  const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(edit?.ticket?{ticket:edit.ticket}:{}),...(edit?.ref?{ref:edit.ref,origen:edit.origen}:{})};
+  const nota=$('nota').value.trim(),creado=edit?.creado||new Date().toISOString(),col=tipo==='ingreso'?'ingresos':'gastos',d=tipo==='ingreso'?{fecha,monto,quien,nota,creado}:{fecha,monto,rubro:c||SIN,pago:quien,nota,creado,...(chi?{clp,tc}:{}),...(edit?.ticket?{ticket:edit.ticket}:{}),...(edit?.ref?{ref:edit.ref,origen:edit.origen}:{})};
   try{
     const rf=edit?db.doc(col+'/'+edit.id):db.collection(col).doc();let viejo='';
     if(tipo==='gasto'&&tkPend){
@@ -571,7 +611,7 @@ $('form').onsubmit=async e=>{
     if(viejo)sb.storage.from('resumenes').remove([viejo]);
     if(esNueva&&tipo==='gasto')db.collection('rubros').add({nombre:c}).catch(()=>{});
     if(!edit)recordar('gastos-quien',quien);
-    ocupado=false;toast((edit?'Corregido: ':'Guardado: ')+(tipo==='ingreso'?'ingreso de '+pesos(monto)+'.':pesos(monto)+(c?' en '+c+'.':', sin rubro. Podés clasificarlo en la lista.')));limpiar();
+    ocupado=false;toast((edit?'Corregido: ':'Guardado: ')+(tipo==='ingreso'?'ingreso de '+pesos(monto)+'.':(chi?pesos(clp)+' chilenos = ':'')+pesos(monto)+(c?' en '+c+'.':', sin rubro. Podés clasificarlo en la lista.')));limpiar();
     const mf=tipo==='ingreso'?fecha.slice(0,7):perDe(fecha);if(per?(fecha<per.d||fecha>per.h):mf!==mes)irA(mf);
   }catch(x){ocupado=false;pintarForm();mal(fallo(x))}
 };
@@ -1008,18 +1048,18 @@ async function cvTraer(pedido){
     if(cv.mano&&!pedido)return;
     const d=new Date([c.fechaActualizacion,b.fechaActualizacion].sort()[0]);
     cv={clp:c.compra,ars:b.venta,f:isNaN(d)?hoy():iso(d),mano:false};
-    recordar('conversor',JSON.stringify(cv));cvCampos();cvCalc();cvNota();
+    recordar('conversor',JSON.stringify(cv));cvCampos();cvCalc();cvNota();if(!tcEdit){vacCampos();vacCalc()}
   }catch{if(pedido)cvNota('No se pudo traer la cotización actual. Siguen las que ves arriba.')}
   finally{$('cvAct').disabled=false}
 }
 $('cvM').oninput=cvCalc;
 $('cvC').oninput=$('cvB').oninput=()=>{
   const c=leer($('cvC').value),b=leer($('cvB').value);cv.mano=true;
-  if(c>0&&b>0){cv={clp:c,ars:b,f:hoy(),mano:true};recordar('conversor',JSON.stringify(cv))}
+  if(c>0&&b>0){cv={clp:c,ars:b,f:hoy(),mano:true};recordar('conversor',JSON.stringify(cv));if(!tcEdit){vacCampos();vacCalc()}}
   cvCalc();cvNota();
 };
 $('cvAct').onclick=()=>cvTraer(true);
-cvCampos();cvCalc();cvNota();cvTraer();
+cvCampos();cvCalc();cvNota();vacCampos();cvTraer();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 async function empezar(d){
   if(d?.mes){mes=d.mes;quien=d.quien;cat=d.cat;cuando=d.cuando;edit=d.edit;tipo=d.tipo||'gasto';for(const i in d.v)$(i).value=d.v[i]}

@@ -25,6 +25,7 @@ Sitio estático para que Emmanuel y Macarena carguen gastos e ingresos en pesos,
 Una sola tabla, `docs`, con tres colecciones: `gastos`, `ingresos` y `rubros`.
 
 - Gasto: `{fecha AAAA-MM-DD, monto, rubro, pago: "emmanuel"|"macarena", nota, creado}`
+  - En el rubro "Vacaciones en Chile" se agregan `clp` (monto en pesos chilenos) y `tc: {clp, ars}` (cotizaciones por dólar usadas). `monto` sigue siendo en pesos argentinos.
 - Ingreso: `{fecha, monto, quien, nota, creado}`
 - Rubro agregado por ellos: `{nombre}`
 
