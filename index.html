@@ -160,6 +160,7 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 @media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
 #vac{display:grid;gap:12px}#vac[hidden]{display:none}#vac .vacio{margin:0}
 #vac .pf label{align-content:end}.vac3{container-type:inline-size;background:var(--sol);color:var(--tinta);border-radius:8px;padding:12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;font-weight:600;line-height:1.25}.vac3 span{font-size:14px;display:flex;flex-direction:column;justify-content:space-between}.vac3 strong{display:block;font:800 min(30px,calc((100cqw - 20px) / 3 / (var(--n,8) * .58)))/1.15 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#vacT{background:var(--tinta);color:#fff;border-radius:8px;padding:12px 14px;margin:16px auto 0;max-width:640px;text-align:center;line-height:1.35;container-type:inline-size}#vacT p{margin:0}#vacT strong{display:block;font:800 min(56px,calc(100cqw / (var(--n,8) * .58)))/1.1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}#vacT b{font-size:18px;font-variant-numeric:tabular-nums}#vacT small{display:block;font-size:14px;margin-top:4px}
 .mov .otra{color:var(--soft)}
 #conv{display:grid;gap:16px;width:100%;max-width:528px;margin-inline:auto;scroll-margin-top:8px}#conv>h2,#conv>.vacio{margin:0}
 .cvr{background:var(--sol);color:var(--tinta);border-radius:8px;padding:14px;text-align:center;font-weight:600;container-type:inline-size}.cvr span{display:block}.cvr strong{display:block;font:800 min(64px,calc(100cqw / (var(--n,8) * .5)))/1.05 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
@@ -197,6 +198,7 @@ small.pdte{display:block;font-size:14px;font-weight:600;color:var(--soft)}
 <div class="barra" id="barra" aria-hidden="true"></div>
 <p id="resu"></p>
 <div class="partes" id="partes"></div>
+<div id="vacT" role="status" hidden><p>Llevan gastado en Vacaciones en Chile</p><strong id="vtA"></strong><b id="vtO"></b><small id="vtQ"></small><small id="vtN" hidden></small></div>
 <nav aria-label="Secciones"><a href="#venc">1. Vencimientos</a><a href="#cuo">2. Cuotas</a><a href="#cargar">3. Cargar</a><a href="#ing">4. Ingresos</a><a href="#res">5. Resúmenes</a><a href="#imp">6. Importar</a><a href="#graficas">7. Gráficas</a><a href="#lista">8. Movimientos</a><a href="#conv">9. Conversor</a></nav>
 <button type="button" id="salir">Salir</button>
 </div></header>
@@ -325,6 +327,14 @@ function vacCalc(){
   $('vacC').textContent=pesos(n);$('vacA').textContent=ok?pesos(aArs(n,t)):'—';$('vacU').textContent=ok?usd(n/t.clp).slice(4):'—';
   $('vac').style.setProperty('--n',Math.max(7,...['vacC','vacA','vacU'].map(i=>$(i).textContent.length)));
   $('vacF').textContent=!ok?'Completá las dos cotizaciones con un número mayor que cero.':tcEdit?'Cotizaciones con las que se guardó este gasto. Podés cambiarlas.':'Son las mismas cotizaciones del conversor. Podés cambiarlas.';
+}
+// Total del viaje: todos los gastos del rubro, de cualquier mes, con los importes guardados en cada uno.
+function pintarVacT(l){
+  const v=l.filter(x=>typeof x.monto==='number'&&typeof x.rubro==='string'&&esVac(x.rubro)),c=v.filter(tieneClp),ars=suma(v.filter(x=>!tieneClp(x))),t=pesos(suma(v));
+  $('vacT').hidden=false;$('vtA').textContent=t;$('vtA').style.setProperty('--n',Math.max(6,t.length));
+  $('vtO').textContent=pesos(c.reduce((a,x)=>a+x.clp,0))+' chilenos · '+usd(c.reduce((a,x)=>a+enUsd(x),0));
+  $('vtQ').textContent=IDS.map(i=>P[i].n+' '+pesos(suma(v.filter(x=>x.pago===i)))).join(' · ');
+  $('vtN').hidden=!ars;$('vtN').textContent=ars?'Incluye '+pesos(ars)+' cargados en pesos argentinos, que no están en los chilenos ni en los dólares.':'';
 }
 // Al corregir un gasto, si el cambio de rubro cambia la moneda se convierte el monto, para que siga valiendo lo mismo.
 function elegirRubro(v){
@@ -926,6 +936,7 @@ async function entrar(user){
   const kp='persona-'+user.id,pg=recordar(kp);if(P[pg])quien=pg;
   document.body.classList.remove('sin');
   pintarForm();escuchar();irResumenes();
+  db.collection('gastos').onSnapshot(s=>pintarVacT(s.docs.map(x=>x.data())));
   db.collection('vencimientos').onSnapshot(s=>{vens=s.docs.map(x=>({id:x.id,...vLimpio(x.data())})).filter(v=>v.concepto);pintarVen()},()=>{$('vRes').textContent='No se pudieron cargar los vencimientos. Sigo intentando.'});
   db.collection('cuotas').onSnapshot(s=>{cuos=s.docs.map(x=>({id:x.id,...cLimpio(x.data())})).filter(cVale);pintarCuo()},()=>{$('cuR').textContent='No se pudieron cargar las cuotas. Sigo intentando.'});
   db.collection('cierres').onSnapshot(s=>{
