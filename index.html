@@ -158,6 +158,8 @@ h3{font-size:15px;font-weight:600;color:var(--soft);margin:20px 0 0;display:flex
 #venc .vm{text-align:right;flex:none}#venc .vm b{display:block;font-size:18px;font-variant-numeric:tabular-nums;margin-bottom:4px}
 #venc .vm button{font-size:14px;font-weight:600}#venc form{max-width:528px;margin-top:14px}#cuImp ul{margin:8px 0;padding-left:20px}#vImp,#cuImp{background:var(--field);border-radius:8px;padding:14px;margin:10px 0}#vImp .fila button:not(.ok),#cuImp .fila button:not(.ok){background:var(--bg)}
 @media(min-width:860px){#venc ul{grid-template-columns:1fr 1fr}}
+#conv{display:grid;gap:16px;width:100%;max-width:528px;margin-inline:auto;scroll-margin-top:8px}#conv>h2,#conv>.vacio{margin:0}
+.cvr{background:var(--sol);color:var(--tinta);border-radius:8px;padding:14px;text-align:center;font-weight:600;container-type:inline-size}.cvr span{display:block}.cvr strong{display:block;font:800 min(64px,calc(100cqw / (var(--n,8) * .5)))/1.05 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
 /* Títulos numerados y centrados, una sección debajo de la otra */
 h2[data-n],h4[data-n]{text-align:center;text-wrap:balance}
 h2[data-n]::before{content:attr(data-n) ". "}h4[data-n]::before{content:attr(data-n) " ";color:var(--soft)}
@@ -171,7 +173,7 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 header .top{flex-direction:column;justify-content:center}header .total,header .etq,#resu,.per{text-align:center}header nav{justify-content:center;gap:0 18px;margin-bottom:0}#salir{display:block;margin:10px auto 0}#perP{text-align:left}
 #vAl{text-align:center;border-left:0;border-top:6px solid #cf2a2d;max-width:640px;margin-inline:auto}
 @media(max-width:600px){.mov{flex-wrap:wrap;gap:6px 8px;padding:8px 0}.mov .d{flex:1 0 100%;flex-wrap:nowrap}.mov .r{flex:1;width:auto;font-size:15px}.mov .tk{flex:none;width:96px}header nav{display:grid;grid-template-columns:1fr 1fr;justify-items:start;gap:0 12px}header nav a{min-height:44px}}
-@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px;align-items:start}#graficas,#lista{grid-column:1/-1}#graficas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px}#graficas>h2,#gd{grid-column:1/-1}}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:48px 64px;align-items:start}#graficas,#lista,#conv{grid-column:1/-1}#graficas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px 64px}#graficas>h2,#gd{grid-column:1/-1}}
 </style></head><body class="sin">
 <header><div class="w">
 <div class="top"><h1>GASTOS EMMA y MAQUI</h1>
@@ -188,7 +190,7 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 <div class="barra" id="barra" aria-hidden="true"></div>
 <p id="resu"></p>
 <div class="partes" id="partes"></div>
-<nav aria-label="Secciones"><a href="#venc">1. Vencimientos</a><a href="#cuo">2. Cuotas</a><a href="#cargar">3. Cargar</a><a href="#ing">4. Ingresos</a><a href="#res">5. Resúmenes</a><a href="#imp">6. Importar</a><a href="#graficas">7. Gráficas</a><a href="#lista">8. Movimientos</a></nav>
+<nav aria-label="Secciones"><a href="#venc">1. Vencimientos</a><a href="#cuo">2. Cuotas</a><a href="#cargar">3. Cargar</a><a href="#ing">4. Ingresos</a><a href="#res">5. Resúmenes</a><a href="#imp">6. Importar</a><a href="#graficas">7. Gráficas</a><a href="#lista">8. Movimientos</a><a href="#conv">9. Conversor</a></nav>
 <button type="button" id="salir">Salir</button>
 </div></header>
 <section id="venc" class="w"><h2 data-n="1">Vencimientos</h2><p class="vacio" id="vRes">Cargando…</p>
@@ -248,6 +250,14 @@ header .top{flex-direction:column;justify-content:center}header .total,header .e
 <section id="lista"><h2 data-n="8">Movimientos</h2>
 <div class="busca"><input class="txt" id="buscar" type="search" placeholder="Buscar por nota o rubro" aria-label="Buscar movimientos"><div class="chips" id="filtro"></div></div>
 <div id="movs"></div></section>
+<section id="conv"><h2 data-n="9">Conversor de divisa</h2>
+<p class="vacio">De pesos chilenos a pesos argentinos, pagando con dólar billete, sin el recargo del 30%.</p>
+<div><label for="cvM">Precio en pesos chilenos</label><div class="monto">$<input id="cvM" inputmode="decimal" autocomplete="off" placeholder="0"></div></div>
+<div class="cvr" role="status"><span>Te cuesta en pesos argentinos</span><strong id="cvA">$0</strong><span id="cvU">US$ 0,00</span></div>
+<div class="pf"><label>Pesos chilenos por dólar<input class="txt" id="cvC" inputmode="decimal" autocomplete="off"></label><label>Pesos argentinos por dólar billete<input class="txt" id="cvB" inputmode="decimal" autocomplete="off"></label></div>
+<p class="mal" id="cvMal" role="alert" hidden></p>
+<p class="vacio" id="cvF" role="status"></p>
+<div class="fila"><button type="button" id="cvAct">Usar la cotización actual</button></div></section>
 </main>
 <section id="login" hidden><form id="fl" novalidate><h1>GASTOS EMMA y MAQUI</h1><p>Entrá con tu mail y tu contraseña.</p>
 <div><label for="em">Mail</label><input class="txt" id="em" type="email" autocomplete="username" inputmode="email"></div>
@@ -973,6 +983,43 @@ async function tomarCompartido(){
     leidoDe=foto;pintarForm();mal('');$('tkNom').textContent=(foto.type==='application/pdf'?'Comprobante PDF listo: ':'Foto lista: ')+foto.name+'. Leí el monto del comprobante: revisalo antes de guardar.';
   }catch(_){}
 }
+// Conversor: pesos chilenos -> dólar billete -> pesos argentinos, sin el recargo del 30%.
+// Se guarda en el dispositivo {clp, ars, f: fecha de la cotización, mano: true si la escribieron a mano}.
+let cv={clp:1022.55,ars:1715,f:'2026-12-30',mano:false};
+try{const g=JSON.parse(recordar('conversor')||'null');if(g?.clp>0&&g?.ars>0)cv={clp:g.clp,ars:g.ars,f:FE.test(g.f)?g.f:'',mano:g.mano===true}}catch{}
+const cvNota=t=>{$('cvF').textContent=t||(cv.mano?'Cotización escrita por vos. Queda guardada en este dispositivo.':'Dólar blue (venta) y dólar en Chile (compra)'+(cv.f?' del '+dia(cv.f).toLocaleDateString('es-AR',{day:'numeric',month:'long'}):'')+'. Podés cambiarlas.')};
+const cvCampos=()=>{$('cvC').value=enCampo(cv.clp);$('cvB').value=enCampo(cv.ars)};
+function cvCalc(){
+  const t=$('cvM').value.trim(),m=t?leer(t):0,c=leer($('cvC').value),b=leer($('cvB').value);
+  const mal=!(c>0&&b>0)?'Completá las dos cotizaciones con un número mayor que cero.':Number.isNaN(m)?'Escribí el precio solo con números, por ejemplo 12.990.':'';
+  $('cvMal').textContent=mal;$('cvMal').hidden=!mal;
+  const usd=mal?0:m/c,a=mal?'—':pesos(Math.round(usd*b));
+  $('cvA').textContent=a;$('cvA').style.setProperty('--n',Math.max(6,a.length));
+  $('cvU').textContent=mal?'':'US$ '+usd.toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+async function cvTraer(pedido){
+  if(cv.mano&&!pedido)return;
+  const j=u=>fetch(u,{signal:AbortSignal.timeout?.(8000),cache:'no-store',referrerPolicy:'no-referrer'}).then(r=>{if(!r.ok)throw 0;return r.json()});
+  $('cvAct').disabled=true;
+  try{
+    const[c,b]=await Promise.all([j('https://cl.dolarapi.com/v1/cotizaciones/usd'),j('https://dolarapi.com/v1/dolares/blue')]);
+    if(!(c.compra>0&&b.venta>0))throw 0;
+    // Si mientras tanto escribió una cotización a mano, vale la suya.
+    if(cv.mano&&!pedido)return;
+    const d=new Date([c.fechaActualizacion,b.fechaActualizacion].sort()[0]);
+    cv={clp:c.compra,ars:b.venta,f:isNaN(d)?hoy():iso(d),mano:false};
+    recordar('conversor',JSON.stringify(cv));cvCampos();cvCalc();cvNota();
+  }catch{if(pedido)cvNota('No se pudo traer la cotización actual. Siguen las que ves arriba.')}
+  finally{$('cvAct').disabled=false}
+}
+$('cvM').oninput=cvCalc;
+$('cvC').oninput=$('cvB').oninput=()=>{
+  const c=leer($('cvC').value),b=leer($('cvB').value);cv.mano=true;
+  if(c>0&&b>0){cv={clp:c,ars:b,f:hoy(),mano:true};recordar('conversor',JSON.stringify(cv))}
+  cvCalc();cvNota();
+};
+$('cvAct').onclick=()=>cvTraer(true);
+cvCampos();cvCalc();cvNota();cvTraer();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 async function empezar(d){
   if(d?.mes){mes=d.mes;quien=d.quien;cat=d.cat;cuando=d.cuando;edit=d.edit;tipo=d.tipo||'gasto';for(const i in d.v)$(i).value=d.v[i]}
